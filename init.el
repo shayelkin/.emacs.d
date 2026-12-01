@@ -314,6 +314,8 @@
   :vc (:url "https://github.com/dakra/ghostel"
        :lisp-dir "lisp"
        :rev :newest)
+  :custom (ghostel-spinner-type 'half-circle)
+  :hook (after-init . ghostel-compile-global-mode)
   :bind ("<f12>" . ghostel))
 
 (use-package deadgrep
