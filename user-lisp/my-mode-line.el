@@ -147,7 +147,8 @@ Holds `unset' until looked up for the buffer.")
     (setq mode-line-background-remap-cookie nil))
   (when hue
     (setq mode-line-background-remap-cookie
-          (face-remap-add-relative 'mode-line :background (apply 'color-rgb-to-hex (color-hsl-to-rgb hue 0.45 0.45))))))
+          (face-remap-add-relative 'mode-line-active :background
+                                   (apply 'color-rgb-to-hex (color-hsl-to-rgb hue 0.45 0.45))))))
 
 (defun my--git-common-dir ()
   "Return the absolute path of this buffer's git common dir, or nil if there is none."
@@ -181,8 +182,8 @@ Holds `unset' until looked up for the buffer.")
 ;;; `tab-line-mode' isn't strictly part of the mode-line, but we can think of both as
 ;;; the "chrome".
 
-(defcustom tab-line-tab-min-width 12
-  "Minimum width of a tab-line tab in characters."
+(defcustom tab-line-tab-min-width-px 24
+  "Minimum width of a tab-line tab in pixels."
   :type 'integer
   :group 'tab-line)
 
@@ -215,9 +216,8 @@ Widths are measured and padded in pixels, so this works with variable-pitch face
          (window (selected-window))
          (face (if (eq buffer (window-buffer window)) 'tab-line-tab-current 'tab-line-tab-inactive))
          (tabs-count (length (with-current-buffer buffer (tab-line-tabs-window-buffers))))
-         (min-px (string-pixel-width-face (make-string tab-line-tab-min-width ?0) face))
          (separators-px (* (1+ tabs-count) (my--tab-line-separator-px)))
-         (target-px (max min-px (/ (- (window-pixel-width window) separators-px) tabs-count)))
+         (target-px (max tab-line-tab-min-width-px (/ (- (window-pixel-width window) separators-px) tabs-count)))
          (padding-px (- target-px (string-pixel-width-face name face))))
     (if (<= padding-px 0)
         name
@@ -241,10 +241,12 @@ Widths are measured and padded in pixels, so this works with variable-pitch face
 
 (custom-theme-set-faces
  'my-mode-line
- '(mode-line ((t (:inherit variable-pitch :height 1.2 :foreground "#fff"))))
+ '(mode-line ((t (:inherit variable-pitch :height 1.2))))
+ '(mode-line-active ((t (:inherit variable-pitch :height 1.2 :foreground "#fff"))))
  '(mode-line-inactive ((t (:inherit variable-pitch :height 1.2))))
  '(tab-line ((t (:background "grey85" :foreground "black" :height 140 :inherit variable-pitch))))
- '(tab-line-tab-current ((t (:height 140 :inherit (mode-line tab-line-tab)))))
+ '(tab-line-tab ((t :box (:line-width (1 . -1) :color nil :style released-button) :inherit tab-line)))
+ '(tab-line-tab-current ((t (:height 140 :inherit (mode-line-active tab-line-tab)))))
  '(tab-line-tab-modified ((t)))
  '(tab-line-tab-special ((t)))
  '(tab-line-highlight ((t))))
