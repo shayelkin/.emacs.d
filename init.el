@@ -136,14 +136,6 @@
           (set-visited-file-name new-name)
           (set-buffer-modified-p nil))))))
 
-;; Hook to run after theme change (see `tab-line' for why it's needed)
-(defvar after-load-theme-hook nil
-  "Hook run after a color theme is loaded using `load-theme'.")
-
-(defadvice load-theme (after run-after-load-theme-hook activate)
-  "Run `after-load-theme-hook'."
-  (run-hooks 'after-load-theme-hook))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  user-lisp packages
@@ -233,26 +225,6 @@
   (window-divider ((t (:inherit default))))
   :config
   (window-divider-mode 1))
-
-(use-package tab-line
-  :defer nil
-  :custom
-  (tab-line-new-button-show nil)
-  (tab-line-close-button-show nil)
-  :custom-face
-  (tab-line ((t (:height 140 :inherit (auto-dim-other-buffers variable-pitch)))))
-  (tab-line-tab ((t (:inherit tab-line))))
-  (tab-line-tab-current ((t (:height 140 :box nil :inherit mode-line))))
-  (tab-line-tab-modified ((t (:weight bold))))
-  (tab-line-tab-special ((t)))
-  (tab-line-highlight ((t)))
-  :hook
-  (emacs-startup . (lambda ()
-                     ;; "inherit" just the background, so we can't use :inherit, but have to copy
-                     (set-face-attribute 'tab-line-active nil :background
-                                         (face-background 'default nil t))))
-  :config
-  (global-tab-line-mode))
 
 (use-package sr-speedbar
   ;; Don't :after speedbar, as then use-package won't bind-key. Instead, :defer

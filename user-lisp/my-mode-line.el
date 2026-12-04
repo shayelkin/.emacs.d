@@ -182,5 +182,71 @@ Holds `unset' until looked up for the buffer.")
  '(mode-line ((t (:inherit variable-pitch :height 1.2 :foreground "#fff"))))
  '(mode-line-inactive ((t (:inherit variable-pitch :height 1.2)))))
 
+;;; `tab-line-mode' isn't strictly part of the mode-line, but we can think of both as
+;;; the "chrome".
+
+(defcustom tab-line-tab-min-width 12
+  "Minimum width of a tab-line tab in characters."
+  :type 'integer
+  :group 'tab-line)
+
+(defun my--tab-line-padding (pixels)
+  "Return a string that renders as PIXELS of blank space."
+  (propertize " " 'display `(space :width (,pixels))))
+
+(defun my--tab-line-separator-px ()
+  "Pixel width of one tab-line separator."
+  (string-pixel-width-face (or tab-line-separator " ") 'tab-line))
+
+(define-advice tab-line-auto-hscroll (:around (fn strings hscroll) fit-whole-window)
+  "Show scroll arrows only when STRINGS overflow the whole window, margins included.
+`tab-line-auto-hscroll' measures against the text area alone, which excludes margins and
+fringes, although the tab line is drawn across all of them."
+  (let ((result (funcall fn strings hscroll)))
+    (if (and (car result)
+             (<= (+ (my--tab-line-separator-px)
+                    (apply #'+ (mapcar (lambda (str) (string-pixel-width-face str 'tab-line))
+                                       strings)))
+                 (window-pixel-width)))
+        (list nil nil)
+      result)))
+
+(defun my--tab-line-tab-name-buffer (buffer &rest _buffers)
+  "Tab name for BUFFER, centered in a width that fills the window evenly.
+
+Widths are measured and padded in pixels, so this works with variable-pitch faces."
+  (let* ((name (tab-line-tab-name-truncated-buffer buffer _buffers))
+         (window (selected-window))
+         (face (if (eq buffer (window-buffer window)) 'tab-line-tab-current 'tab-line-tab-inactive))
+         (tabs-count (length (with-current-buffer buffer (tab-line-tabs-window-buffers))))
+         (min-px (string-pixel-width-face (make-string tab-line-tab-min-width ?0) face))
+         (separators-px (* (1+ tabs-count) (my--tab-line-separator-px)))
+         (target-px (max min-px (/ (- (window-pixel-width window) separators-px) tabs-count)))
+         (padding-px (- target-px (string-pixel-width-face name face))))
+    (if (<= padding-px 0)
+        name
+      (let ((left-px (/ padding-px 2)))
+        (concat (my--tab-line-padding left-px)
+                name
+                (my--tab-line-padding (- padding-px left-px)))))))
+
+(add-hook 'window-configuration-change-hook
+          (lambda () (dolist (window (window-list))
+            (set-window-parameter window 'tab-line-cache nil))))
+
+(setq tab-line-tab-name-truncated-max 35
+      tab-line-new-button-show nil
+      tab-line-close-button-show nil
+      tab-line-tab-name-function #'my--tab-line-tab-name-buffer)
+
+(custom-set-faces
+ '(tab-line ((t (:background "grey85" :foreground "black" :height 140 :inherit variable-pitch))))
+ '(tab-line-tab-current ((t (:height 140 :inherit (mode-line tab-line-tab)))))
+ '(tab-line-tab-modified ((t)))
+ '(tab-line-tab-special ((t)))
+ '(tab-line-highlight ((t))))
+
+(global-tab-line-mode)
+
 (provide 'my-mode-line)
 ;;; my-mode-line.el ends here
