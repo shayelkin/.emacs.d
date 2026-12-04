@@ -178,10 +178,6 @@ Holds `unset' until looked up for the buffer.")
                 (:eval (my--mode-line-middle))
                 ,@my--mode-line-format-right))
 
-(custom-set-faces
- '(mode-line ((t (:inherit variable-pitch :height 1.2 :foreground "#fff"))))
- '(mode-line-inactive ((t (:inherit variable-pitch :height 1.2)))))
-
 ;;; `tab-line-mode' isn't strictly part of the mode-line, but we can think of both as
 ;;; the "chrome".
 
@@ -239,14 +235,19 @@ Widths are measured and padded in pixels, so this works with variable-pitch face
       tab-line-close-button-show nil
       tab-line-tab-name-function #'my--tab-line-tab-name-buffer)
 
-(custom-set-faces
+(global-tab-line-mode)
+
+(deftheme my-mode-line "Face settings for the mode-line and tab-line.")
+
+(custom-theme-set-faces
+ 'my-mode-line
+ '(mode-line ((t (:inherit variable-pitch :height 1.2 :foreground "#fff"))))
+ '(mode-line-inactive ((t (:inherit variable-pitch :height 1.2))))
  '(tab-line ((t (:background "grey85" :foreground "black" :height 140 :inherit variable-pitch))))
  '(tab-line-tab-current ((t (:height 140 :inherit (mode-line tab-line-tab)))))
  '(tab-line-tab-modified ((t)))
  '(tab-line-tab-special ((t)))
  '(tab-line-highlight ((t))))
-
-(global-tab-line-mode)
 
 (provide 'my-mode-line)
 ;;; my-mode-line.el ends here
