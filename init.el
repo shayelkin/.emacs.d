@@ -136,6 +136,14 @@
           (set-visited-file-name new-name)
           (set-buffer-modified-p nil))))))
 
+;; Hook to run after theme change (see `tab-line' for why it's needed)
+(defvar after-load-theme-hook nil
+  "Hook run after a color theme is loaded using `load-theme'.")
+
+(defadvice load-theme (after run-after-load-theme-hook activate)
+  "Run `after-load-theme-hook'."
+  (run-hooks 'after-load-theme-hook))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  user-lisp packages
@@ -143,7 +151,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (use-package github-at-point
-  :ensure nil
+  :ensure nil ;; a user-lisp package
   :bind ("<f8>" . github-at-point))
 
 (use-package ask-claude
@@ -215,6 +223,39 @@
 (use-package windmove     :config (windmove-default-keybindings))
 (use-package which-key    :config (which-key-mode))
 
+(use-package frame
+  :ensure nil ;; built-in
+  ;; Continue the window-divider all the way the top of the frame
+  :custom
+  (window-divider-default-places 'right-only)
+  (window-divider-default-right-width 1)
+  :custom-face
+  (window-divider ((t (:inherit default))))
+  :config
+  (window-divider-mode 1))
+
+(use-package tab-line
+  :defer nil
+  :custom
+  (tab-line-new-button-show nil)
+  (tab-line-close-button-show nil)
+  :custom-face
+  (tab-line ((t (:height 140
+
+                         :inherit (auto-dim-other-buffers variable-pitch)))))
+  (tab-line-tab ((t (:inherit tab-line))))
+  (tab-line-tab-current ((t (:height 140 :box nil :inherit mode-line))))
+  (tab-line-tab-modified ((t (:weight bold))))
+  (tab-line-tab-special ((t)))
+  (tab-line-highlight ((t)))
+  :hook
+  (after-load-theme . (lambda ()
+                        ;; "inherit" just the background, so we can't use :inherit, but have to copy
+                        (set-face-attribute 'tab-line-active nil :background
+                                            (face-background 'default nil t))))
+  :config
+  (global-tab-line-mode))
+
 (use-package sr-speedbar
   ;; Don't :after speedbar, as then use-package won't bind-key. Instead, :defer
   ;; the speedbar package below.
@@ -271,14 +312,14 @@
 (use-package yasnippet
   :defer t)
 
-(use-package smtpmail
-  :autoload smtpmail-send-it
-  :custom
-  (send-mail-function 'smtpmail-send-it)
-  (smtpmail-smtp-server "smtp.gmail.com")
-  (smtpmail-smtp-service 465)
-  (smtpmail-stream-type 'ssl)
-  (smtpmail-servers-requiring-authorization "\\.gmail\\.com"))
+;; (use-package smtpmail
+;;   :autoload smtpmail-send-it
+;;   :custom
+;;   (send-mail-function 'smtpmail-send-it)
+;;   (smtpmail-smtp-server "smtp.gmail.com")
+;;   (smtpmail-smtp-service 465)
+;;   (smtpmail-stream-type 'ssl)
+;;   (smtpmail-servers-requiring-authorization "\\.gmail\\.com"))
 
 ;; Buttonize URLs and e-mail addresses.
 (use-package goto-addr
