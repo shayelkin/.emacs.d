@@ -240,19 +240,17 @@
   (tab-line-new-button-show nil)
   (tab-line-close-button-show nil)
   :custom-face
-  (tab-line ((t (:height 140
-
-                         :inherit (auto-dim-other-buffers variable-pitch)))))
+  (tab-line ((t (:height 140 :inherit (auto-dim-other-buffers variable-pitch)))))
   (tab-line-tab ((t (:inherit tab-line))))
   (tab-line-tab-current ((t (:height 140 :box nil :inherit mode-line))))
   (tab-line-tab-modified ((t (:weight bold))))
   (tab-line-tab-special ((t)))
   (tab-line-highlight ((t)))
   :hook
-  (after-load-theme . (lambda ()
-                        ;; "inherit" just the background, so we can't use :inherit, but have to copy
-                        (set-face-attribute 'tab-line-active nil :background
-                                            (face-background 'default nil t))))
+  (emacs-startup . (lambda ()
+                     ;; "inherit" just the background, so we can't use :inherit, but have to copy
+                     (set-face-attribute 'tab-line-active nil :background
+                                         (face-background 'default nil t))))
   :config
   (global-tab-line-mode))
 
