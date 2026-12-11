@@ -14,10 +14,6 @@
 (when (version< emacs-version "30.1")
   (error "It is time to upgrade this Emacs installation!"))
 
-(when (version< emacs-version "31.1")
-  ;; https://www.gnu.org/software/emacs/manual/html_node/emacs/User-Lisp-Directory.html
-  (add-to-list 'load-path (expand-file-name "user-lisp" user-emacs-directory)))
-
 ;; Take effect early, before anything that may try to connect to a remote host
 (setq gnutls-verify-error t)
 
@@ -142,6 +138,30 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(unless user-lisp-directory
+  (setq user-lisp-directory (expand-file-name "user-lisp" user-emacs-directory)))
+
+(when (version< emacs-version "31.1")
+  ;; https://www.gnu.org/software/emacs/manual/html_node/emacs/User-Lisp-Directory.html
+  (add-to-list 'load-path user-lisp-directory))
+
+;;; Install packages required by user-lisp packages (if not already installed).
+(eval-when-compile
+  (require 'lisp-mnt)
+  (when-let* ((missing (seq-uniq
+                        (seq-mapcat
+                         (lambda (file)
+                           (seq-keep (lambda (requirement)
+                                       (let ((package (car requirement)))
+                                         (unless (or (eq package 'emacs)
+                                                     (locate-library (symbol-name package)))
+                                           package)))
+                                     (lm-package-requires file)))
+                         (directory-files user-lisp-directory t "\\`[^.].*\\.el\\'")))))
+    (package-refresh-contents)
+    (dolist (package missing)
+      (package-install package 'dont-select))))
+
 (use-package github-at-point
   :ensure nil ;; a user-lisp package
   :bind ("<f8>" . github-at-point))
@@ -155,23 +175,8 @@
   :bind* (("C-{" . shrink-frame-horizontally)
           ("C-}" . expand-frame-horizontally)))
 
-;; Install whatever the user-lisp files list in their `Package-Requires' header.
-(require 'lisp-mnt)
-(let ((missing nil))
-  (dolist (file (directory-files (expand-file-name "user-lisp" user-emacs-directory)
-                                 t "\\`[^.].*\\.el\\'"))
-    (with-temp-buffer
-      (insert-file-contents file)
-      (dolist (requirement (lm-package-requires))
-        (let ((package (car requirement)))
-          (unless (or (eq package 'emacs) (locate-library (symbol-name package)))
-            (cl-pushnew package missing))))))
-  (when missing
-    (package-refresh-contents)
-    (dolist (package missing)
-      (package-install package 'dont-select))))
-
-(require 'my-mode-line)
+(use-package my-mode-line
+  :ensure nil) ;; a user-lisp package
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;

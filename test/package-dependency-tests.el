@@ -8,13 +8,19 @@
 (require 'package-dependency)
 
 (defun package-dependency-tests--alist (spec)
-  "Build a `package-alist' from SPEC, a list of (NAME DEP...) entries."
+  "Build a `package-alist' from SPEC, a list of (NAME DEP...) entries.
+
+Like the real one, each entry lists the newest version first.  An older version of every
+package requires `ancient', which no current version does."
   (mapcar (lambda (entry)
             (list (car entry)
                   (package-desc-create :name (car entry)
-                                       :version '(1)
+                                       :version '(2)
                                        :reqs (mapcar (lambda (dep) (list dep '(1)))
-                                                     (cdr entry)))))
+                                                     (cdr entry)))
+                  (package-desc-create :name (car entry)
+                                       :version '(1)
+                                       :reqs '((ancient (1))))))
           spec))
 
 (defun package-dependency-tests--random-spec ()
@@ -43,7 +49,7 @@
     (while (and remaining progress)
       (let ((ready (seq-filter
                     (lambda (name)
-                      (seq-every-p (lambda (dep) (or (eq dep name) (not (memq dep remaining))))
+                      (seq-every-p (lambda (dep) (not (memq dep remaining)))
                                    (package-dependency-tests--deps dag name)))
                     remaining)))
         (setq progress ready
@@ -117,8 +123,48 @@
       (equal (package-dependency-dag) '((emacs))))))
 
 (ert-deftest package-dependency-tests-cycle-detector-detects-cycles ()
-  (test-helper-check "the helper rejects a two-package cycle, so the acyclic test can fail"
-    (not (package-dependency-tests--acyclic-p '((a (b)) (b (a)))))))
+  (dolist (cycle '(((a (a))) ((a (b)) (b (a))) ((a (b)) (b (c)) (c (a)))))
+    (test-helper-check (format "the helper rejects the cycle %S, so the acyclic test can fail" cycle)
+      (not (package-dependency-tests--acyclic-p cycle))))
+  (test-helper-check "the helper accepts a diamond"
+    (package-dependency-tests--acyclic-p '((a (b c)) (b (d)) (c (d)) (d)))))
+
+(ert-deftest package-dependency-tests-newest-version-decides-dependencies ()
+  (test-helper-seed "package-dependency-newest")
+  (dotimes (_ 30)
+    (let* ((spec (package-dependency-tests--random-spec))
+           (package-alist (package-dependency-tests--alist spec))
+           (dag (package-dependency-dag)))
+      (test-helper-check (format "requirements of older versions don't leak in for %S" spec)
+        (not (assq 'ancient dag))))))
+
+(ert-deftest package-dependency-tests-built-in-nodes-depend-on-emacs-only ()
+  (test-helper-seed "package-dependency-builtin")
+  (dotimes (_ 50)
+    (let* ((spec (package-dependency-tests--random-spec))
+           (package-alist (package-dependency-tests--alist spec))
+           (installed (mapcar #'car spec)))
+      (dolist (entry (package-dependency-dag))
+        (unless (or (memq (car entry) installed) (eq (car entry) 'emacs))
+          (test-helper-check (format "built-in %s only depends on `emacs' (spec %S)" (car entry) spec)
+            (equal (cadr entry) '(emacs))))))))
+
+(ert-deftest package-dependency-tests-cycles-terminate-and-are-preserved ()
+  (dolist (spec '(((a a)) ((a b) (b a)) ((a b) (b c) (c a)) ((a b b) (b))))
+    (let* ((package-alist (package-dependency-tests--alist spec))
+           (dag (package-dependency-dag)))
+      (dolist (entry spec)
+        (test-helper-check (format "%s keeps its requirements in %S" (car entry) spec)
+          (equal (delete-dups (copy-sequence (package-dependency-tests--deps dag (car entry))))
+                 (delete-dups (copy-sequence (cdr entry))))))
+      (test-helper-check (format "nodes stay unique for %S" spec)
+        (= (length dag) (length (delete-dups (mapcar #'car dag))))))))
+
+(ert-deftest package-dependency-tests-installed-package-named-like-a-built-in-keeps-its-own-deps ()
+  (let* ((package-alist (package-dependency-tests--alist '((seq cl-lib) (cl-lib))))
+         (dag (package-dependency-dag)))
+    (test-helper-check "an installed package that shadows a built-in one uses its own requirements"
+      (equal (package-dependency-tests--deps dag 'seq) '(cl-lib)))))
 
 (provide 'package-dependency-tests)
 ;;; package-dependency-tests.el ends here

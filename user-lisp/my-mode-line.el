@@ -130,7 +130,7 @@ mouse-3: Toggle minor modes"
   "How many colors to use to differentiate a buffer source by mode-line's background.
 
 The hues picked are evenly spaced on the color wheel, and selecting which one to use for each
-buffer is determined by the local git repository it belongs to."
+buffer is determined by the local git repository it belongs to.  Values below 2 are treated as 2."
   :type '(natnum)
   :group 'mode-line-faces)
 
@@ -172,9 +172,10 @@ Holds `unset' until looked up for the buffer.")
                        (when-let* ((common-dir (my--git-common-dir)))
                          (file-name-nondirectory (string-remove-suffix "/.git" common-dir)))
                        my--git-repo-id-cache)))))
-  (let* ((hue-index (if (not git-repo-id) 0
-                      (1+ (% (crc-32 git-repo-id) (1- mode-line-repo-background-colors-count)))))
-         (hue (/ hue-index (float mode-line-repo-background-colors-count))))
+  (let* ((colors-count (max 2 mode-line-repo-background-colors-count))
+         (hue-index (if (not git-repo-id) 0
+                      (1+ (% (crc-32 git-repo-id) (1- colors-count)))))
+         (hue (/ hue-index (float colors-count))))
     (set-buffer-mode-line-background-hue hue)))
 
 (add-hook 'after-change-major-mode-hook #'my--apply-mode-line-repo-background-hue)
@@ -221,7 +222,7 @@ BUFFERS are passed on to `tab-line-tab-name-truncated-buffer'."
   (let* ((name (tab-line-tab-name-truncated-buffer buffer buffers))
          (window (selected-window))
          (face (if (eq buffer (window-buffer window)) 'tab-line-tab-current 'tab-line-tab-inactive))
-         (tabs-count (length (with-current-buffer buffer (tab-line-tabs-window-buffers))))
+         (tabs-count (max 1 (length (with-current-buffer buffer (tab-line-tabs-window-buffers)))))
          (separators-px (* (1+ tabs-count) (my--tab-line-separator-px)))
          (target-px (max tab-line-tab-min-width-px (/ (- (window-pixel-width window) separators-px) tabs-count)))
          (padding-px (- target-px (string-pixel-width-face name face))))

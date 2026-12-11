@@ -27,31 +27,36 @@ When the region is active its contents are used as the default PROMPT."
                         (buffer-substring-no-properties (region-beginning)
                                                         (region-end))))))
   (let ((buffer (generate-new-buffer "*claude*")))
-    (with-current-buffer buffer
-      (setq buffer-read-only t)
-      (view-mode 1)
-      (let ((inhibit-read-only t))
-        (goto-char (point-max))
-        (insert (format "> %s\n\n" prompt)))
-      (setq mode-line-process '(:propertize "running" face compilation-mode-line-run)))
-    (let ((proc
-           (make-process
-            :name "claude"
-            :buffer buffer
-            :command (append '("claude" "--print")
-                             (when ask-claude-model (list "--model" ask-claude-model))
-                             (list prompt))
-            :noquery t
-            :connection-type 'pipe
-            :sentinel (lambda (proc event)
-                        (unless (process-live-p proc)
-                          (with-current-buffer (process-buffer proc)
-                            (let ((inhibit-read-only t))
-                              (goto-char (point-max))
-                              (insert (format "\n\n[claude %s]" (string-trim event))))
-                            (setq mode-line-process nil)))))))
-      ;; claude reads stdin; close it so it doesn't wait for input.
-      (process-send-eof proc))
+    (condition-case err
+        (progn
+          (with-current-buffer buffer
+            (setq buffer-read-only t)
+            (view-mode 1)
+            (let ((inhibit-read-only t))
+              (goto-char (point-max))
+              (insert (format "> %s\n\n" prompt)))
+            (setq mode-line-process '(:propertize "running" face compilation-mode-line-run)))
+          (let ((proc
+                 (make-process
+                  :name "claude"
+                  :buffer buffer
+                  :command (append '("claude" "--print")
+                                   (when ask-claude-model (list "--model" ask-claude-model)))
+                  :noquery t
+                  :connection-type 'pipe
+                  :sentinel (lambda (proc event)
+                              (unless (process-live-p proc)
+                                (with-current-buffer (process-buffer proc)
+                                  (let ((inhibit-read-only t))
+                                    (goto-char (point-max))
+                                    (insert (format "\n\n[claude %s]" (string-trim event))))
+                                  (setq mode-line-process nil)))))))
+            ;; The prompt goes through stdin, so it can't be mistaken for an option and isn't
+            ;; limited by the size of the command line.
+            (process-send-string proc prompt)
+            (process-send-eof proc)))
+      (error (kill-buffer buffer)
+             (signal (car err) (cdr err))))
     (display-buffer buffer)))
 
 (provide 'ask-claude)

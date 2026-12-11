@@ -62,8 +62,12 @@
   `(ert-info (,message) (should-not ,form)))
 
 (defun test-helper-seed (name)
-  "Seed `random' from NAME so a failing property run is reproducible."
-  (random name))
+  "Seed `random' from NAME, or from the TEST_SEED environment variable when it is set.
+
+The seed is printed, so a failing property run can be reproduced with TEST_SEED=<seed>."
+  (let ((seed (or (getenv "TEST_SEED") name)))
+    (message "seed: %s" seed)
+    (random seed)))
 
 (defun test-helper-random-string (min max alphabet)
   "Random string of length MIN to MAX made of characters from the string ALPHABET."
@@ -76,7 +80,10 @@
   `(let ((process-environment
           (append (list "GIT_CONFIG_GLOBAL=/dev/null"
                         "GIT_CONFIG_SYSTEM=/dev/null"
-                        "GIT_CONFIG_NOSYSTEM=1")
+                        "GIT_CONFIG_NOSYSTEM=1"
+                        ;; A bare name unsets the variable, so a hook's repository doesn't leak in.
+                        "GIT_DIR" "GIT_WORK_TREE" "GIT_INDEX_FILE" "GIT_PREFIX"
+                        "GIT_COMMON_DIR" "GIT_OBJECT_DIRECTORY")
                   process-environment)))
      ,@body))
 
