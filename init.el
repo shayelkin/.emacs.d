@@ -155,9 +155,21 @@
   :bind* (("C-{" . shrink-frame-horizontally)
           ("C-}" . expand-frame-horizontally)))
 
-;; Required by `my-mode-line'.
-(use-package nyan-mode :defer t)
-(use-package crc :defer t)
+;; Install whatever the user-lisp files list in their `Package-Requires' header.
+(require 'lisp-mnt)
+(let ((missing nil))
+  (dolist (file (directory-files (expand-file-name "user-lisp" user-emacs-directory)
+                                 t "\\`[^.].*\\.el\\'"))
+    (with-temp-buffer
+      (insert-file-contents file)
+      (dolist (requirement (lm-package-requires))
+        (let ((package (car requirement)))
+          (unless (or (eq package 'emacs) (locate-library (symbol-name package)))
+            (cl-pushnew package missing))))))
+  (when missing
+    (package-refresh-contents)
+    (dolist (package missing)
+      (package-install package 'dont-select))))
 
 (require 'my-mode-line)
 
