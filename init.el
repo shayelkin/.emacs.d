@@ -159,8 +159,7 @@
 (use-package nyan-mode :defer t)
 (use-package crc :defer t)
 
-(use-package my-mode-line
-  :ensure nil) ;; a user-lisp package
+(require 'my-mode-line)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
