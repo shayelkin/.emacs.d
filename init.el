@@ -211,9 +211,15 @@
 
 (use-package display-line-numbers :config (global-display-line-numbers-mode 1))
 (use-package paren        :config (show-paren-mode))
-(use-package server       :config (server-start))
 (use-package windmove     :config (windmove-default-keybindings))
 (use-package which-key    :config (which-key-mode))
+
+(use-package server
+  :config
+  (setq server-socket-dir
+        (expand-file-name "~/.var/emacs-server"))
+  (server-start))
+
 
 (use-package frame
   :ensure nil ;; built-in
