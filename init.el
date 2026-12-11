@@ -155,6 +155,10 @@
   :bind* (("C-{" . shrink-frame-horizontally)
           ("C-}" . expand-frame-horizontally)))
 
+;; Required by `my-mode-line'.
+(use-package nyan-mode :defer t)
+(use-package crc :defer t)
+
 (require 'my-mode-line)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
