@@ -1,0 +1,129 @@
+;;; test-helper.el --- Shared setup for the ERT suites. -*- lexical-binding: t -*-
+
+;; Author: Shay Elkin <shay@elkin.io>
+;; SPDX-License-Identifier: MIT
+
+;;; Commentary:
+
+;; Load with: emacs -Q --batch --init-directory=<repo> -l test/test-helper.el -l <suite>
+;; `-Q' skips `user-lisp' activation, so it is done here, the way init does it.
+
+;;; Code:
+
+(require 'ert)
+(require 'cl-lib)
+(require 'seq)
+(require 'package)
+
+;; `cl-letf' on a primitive only takes effect for non-native-compiled callers, and
+;; redefining one would otherwise try to compile a trampoline for it.
+(setq native-comp-jit-compilation nil
+      native-comp-enable-subr-trampolines nil)
+(when (fboundp 'native-compile-async)
+  (advice-add 'native-compile-async :override #'ignore))
+
+(defconst test-helper-root
+  (expand-file-name ".." (file-name-directory (or load-file-name buffer-file-name))))
+
+;; Don't pick up natively compiled copies from the user's own `eln-cache'; they'd bypass stubs.
+(setq native-comp-eln-load-path (list (expand-file-name "test/.eln/" test-helper-root)))
+
+(defconst test-helper-package-archives
+  '(("gnu" . "https://elpa.gnu.org/packages/")
+    ("melpa" . "https://melpa.org/packages/")))
+
+;; Already-installed test dependencies must be on `load-path' before `prepare-user-lisp'
+;; byte-compiles `user-lisp', which `require's them.
+(setq package-user-dir (expand-file-name "test/.elpa" test-helper-root)
+      package-archives test-helper-package-archives)
+(package-initialize)
+
+(prepare-user-lisp)
+
+(unless (member (file-name-as-directory (expand-file-name "user-lisp" test-helper-root))
+                (mapcar #'file-name-as-directory load-path))
+  (error "user-lisp is not in `load-path'; run with --init-directory=%s" test-helper-root))
+
+(defun test-helper-require-package (&rest packages)
+  "Install PACKAGES into an isolated directory when missing, then `require' them."
+  (when-let* ((missing (seq-remove #'package-installed-p packages)))
+    (package-refresh-contents)
+    (mapc #'package-install missing))
+  (mapc #'require packages))
+
+(defmacro test-helper-check (message form)
+  "Assert FORM, reporting MESSAGE when it fails."
+  (declare (indent 1))
+  `(ert-info (,message) (should ,form)))
+
+(defmacro test-helper-check-not (message form)
+  "Assert FORM is nil, reporting MESSAGE when it fails."
+  (declare (indent 1))
+  `(ert-info (,message) (should-not ,form)))
+
+(defun test-helper-seed (name)
+  "Seed `random' from NAME so a failing property run is reproducible."
+  (random name))
+
+(defun test-helper-random-string (min max alphabet)
+  "Random string of length MIN to MAX made of characters from the string ALPHABET."
+  (let ((len (+ min (random (1+ (- max min))))))
+    (apply #'string (cl-loop repeat len collect (aref alphabet (random (length alphabet)))))))
+
+(defmacro test-helper-with-git-env (&rest body)
+  "Run BODY with a git environment that ignores the user's own git configuration."
+  (declare (indent 0))
+  `(let ((process-environment
+          (append (list "GIT_CONFIG_GLOBAL=/dev/null"
+                        "GIT_CONFIG_SYSTEM=/dev/null"
+                        "GIT_CONFIG_NOSYSTEM=1")
+                  process-environment)))
+     ,@body))
+
+(defun test-helper-git (dir &rest args)
+  "Run git with ARGS in DIR, signaling an error on failure."
+  (let ((default-directory dir))
+    (unless (zerop (apply #'call-process "git" nil nil nil
+                          "-c" "user.name=Test" "-c" "user.email=test@example.com"
+                          "-c" "commit.gpgsign=false" args))
+      (error "git %S failed in %s" args dir))))
+
+(defmacro test-helper-with-repo (spec &rest body)
+  "Bind (car SPEC) to a fresh git repository and run BODY.
+
+(cadr SPEC) is a list of (NAME . URL) remotes added in order.  The repository has one
+commit and `default-directory' points at it."
+  (declare (indent 1))
+  (let ((dir (car spec)))
+    `(test-helper-with-git-env
+       (let* ((,dir (file-name-as-directory
+                     (file-truename (make-temp-file "ert-repo-" t))))
+              (process-environment
+               (cons (concat "GIT_CEILING_DIRECTORIES="
+                             (file-name-directory (directory-file-name ,dir)))
+                     process-environment))
+              (default-directory ,dir))
+         (unwind-protect
+             (progn
+               (test-helper-git ,dir "init" "-q" "-b" "main")
+               (dolist (remote ,(cadr spec))
+                 (test-helper-git ,dir "remote" "add" (car remote) (cdr remote)))
+               (test-helper-git ,dir "commit" "-q" "--allow-empty" "-m" "init")
+               ,@body)
+           (delete-directory ,dir t))))))
+
+(defmacro test-helper-with-plain-dir (dir &rest body)
+  "Bind DIR to a fresh directory outside any git repository and run BODY there."
+  (declare (indent 1))
+  `(test-helper-with-git-env
+     (let* ((,dir (file-name-as-directory (file-truename (make-temp-file "ert-dir-" t))))
+            (process-environment
+             (cons (concat "GIT_CEILING_DIRECTORIES="
+                           (file-name-directory (directory-file-name ,dir)))
+                   process-environment))
+            (default-directory ,dir))
+       (unwind-protect (progn ,@body)
+         (delete-directory ,dir t)))))
+
+(provide 'test-helper)
+;;; test-helper.el ends here

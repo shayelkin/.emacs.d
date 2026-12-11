@@ -56,7 +56,8 @@
 
 (defface mode-line-buffer-id-modified
   '((t (:inherit (mode-line-buffer-id warning))))
-  "Face used for buffer identification in the mode line, when buffer is modified.")
+  "Face used for buffer identification in the mode line, when buffer is modified."
+  :group 'mode-line-faces)
 
 (defvar my--propertized-buffer-identification-modified
   (let ((copy (copy-sequence my--propertized-buffer-identification)))
@@ -64,7 +65,7 @@
     copy))
 
 (defun my--mode-line-buffer-identification ()
-  "Return `mode-line-buffer-identification' propertized in `mode-line-buffer-id-modified' when buffer is modified."
+  "Return `mode-line-buffer-identification', in `mode-line-buffer-id-modified' when modified."
   (cond
    ((local-variable-p 'mode-line-buffer-identification) mode-line-buffer-identification)
    ((buffer-modified-p) my--propertized-buffer-identification-modified)
@@ -82,7 +83,11 @@
 (defvar-local nyan-cache nil
   "A cons cell with (nyan-bar-length (point)) as car, and a matching nyan bar as cdr.")
 
+(defvar my--mode-line-format-left)
+(defvar my--mode-line-format-right)
+
 (defun my--mode-line-middle ()
+  "Mode line construct between the left and right parts: a `nyan-mode' bar, or the percentage."
   (let* ((left-str (format-mode-line my--mode-line-format-left))
          (left-px  (string-pixel-width-face left-str 'mode-line))
          (right-str (format-mode-line my--mode-line-format-right))
@@ -137,7 +142,7 @@ Holds `unset' until looked up for the buffer.")
   "Maps a `default-directory' to its repository ID, or to nil when it has none.")
 
 (defvar-local mode-line-background-remap-cookie nil
-  "face-remap cookie for this buffer's mode-line, so re-applying doesn't stack.")
+  "Face-remap cookie for this buffer's mode-line, so re-applying doesn't stack.")
 
 (defun set-buffer-mode-line-background-hue (hue)
   "Set this buffer's mode-line background to the given HUE, a number between 0.0 and 1.0, inclusive."
@@ -197,8 +202,8 @@ Holds `unset' until looked up for the buffer.")
 
 (define-advice tab-line-auto-hscroll (:around (fn strings hscroll) fit-whole-window)
   "Show scroll arrows only when STRINGS overflow the whole window, margins included.
-`tab-line-auto-hscroll' measures against the text area alone, which excludes margins and
-fringes, although the tab line is drawn across all of them."
+The function `tab-line-auto-hscroll' measures against the text area alone, which excludes
+margins and fringes, although the tab line is drawn across all of them."
   (let ((result (funcall fn strings hscroll)))
     (if (and (car result)
              (<= (+ (my--tab-line-separator-px)
@@ -208,11 +213,12 @@ fringes, although the tab line is drawn across all of them."
         (list nil nil)
       result)))
 
-(defun my--tab-line-tab-name-buffer (buffer &rest _buffers)
+(defun my--tab-line-tab-name-buffer (buffer &rest buffers)
   "Tab name for BUFFER, centered in a width that fills the window evenly.
 
-Widths are measured and padded in pixels, so this works with variable-pitch faces."
-  (let* ((name (tab-line-tab-name-truncated-buffer buffer _buffers))
+Widths are measured and padded in pixels, so this works with variable-pitch faces.
+BUFFERS are passed on to `tab-line-tab-name-truncated-buffer'."
+  (let* ((name (tab-line-tab-name-truncated-buffer buffer buffers))
          (window (selected-window))
          (face (if (eq buffer (window-buffer window)) 'tab-line-tab-current 'tab-line-tab-inactive))
          (tabs-count (length (with-current-buffer buffer (tab-line-tabs-window-buffers))))

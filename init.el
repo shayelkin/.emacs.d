@@ -521,7 +521,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (setq custom-file (expand-file-name "custom.el" user-emacs-directory))
-(load-file custom-file)
+(when (file-exists-p custom-file)
+  (load-file custom-file))
 
 (provide 'init)
 ;;; init.el ends here

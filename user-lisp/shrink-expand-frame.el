@@ -14,9 +14,10 @@
 (defun shrink-frame-horizontally (&optional direction window)
   "Delete the window to the DIRECTION of WINDOW.
 
-DIRECTION should be one of `left', or `right'. If omitted, defaults to `left'.
-DIRECTION wraps: when it is is `left' and WINDOW is the left-most in the row,
-deletes the one to its right, and same for `right' and the right-most window.
+DIRECTION should be one of `left', or `right'.  If omitted, defaults to `left'.
+DIRECTION wraps: when it is `left' and WINDOW is the left-most in the row,
+deletes the right-most window in the row, and when it is `right' and WINDOW is
+the right-most, deletes the left-most one.
 
 When on a window system, also shrink the frame by the size of the deleted window."
   (interactive)
@@ -51,7 +52,7 @@ When on a window system, also shrink the frame by the size of the deleted window
 (defun expand-frame-horizontally (&optional direction window)
   "Create a window to DIRECTION of WINDOW and on window system expand the frame as necessary.
 
-DIRECTION should be one of `left' or `right'. If omitted, defaults to `right'."
+DIRECTION should be one of `left' or `right'.  If omitted, defaults to `right'."
   (interactive)
   (let* ((window (or window (selected-window)))
          (direction (or direction 'right)))

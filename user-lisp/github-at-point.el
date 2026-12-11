@@ -33,7 +33,7 @@ If there are multiple GitHub hosted remotes, returns the first one."
   (if-let* ((filename (buffer-file-name))
             (remote (github-at-point--remote-url))
             (base-url (replace-regexp-in-string
-                       "\\(git@github\\.com:\\|https://github\\.com/\\)\\(.*\\)\\.git$"
+                       "\\(git@github\\.com:\\|https://github\\.com/\\)\\(.*?\\)\\(?:\\.git\\)?$"
                        "https://github.com/\\2"
                        remote))
             (relative-path (file-relative-name

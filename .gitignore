@@ -9,3 +9,6 @@
 /transient/
 /tree-sitter/
 /user-lisp/.user-lisp-autoloads.el
+/test/.elpa/
+/test/.eln/
+/.startup-baseline
