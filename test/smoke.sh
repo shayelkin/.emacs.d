@@ -23,12 +23,12 @@ run_init() {
   if ! HOME=$scratch "$emacs" --batch -u "" --debug-init --init-directory="$root" \
       --eval '(message "STARTUP-SECONDS %.4f" (float-time (time-subtract after-init-time before-init-time)))' \
       >"$output" 2>&1; then
-    cat "$output"
+    cat "$output" >&2
     echo "smoke: emacs exited with an error while loading init.el" >&2
     exit 1
   fi
   if grep -E 'Error in init file|^(Error|Warning) \((initialization|use-package)\)' "$output" >&2; then
-    cat "$output"
+    cat "$output" >&2
     echo "smoke: init.el reported errors or warnings" >&2
     exit 1
   fi
