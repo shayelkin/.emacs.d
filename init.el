@@ -218,8 +218,11 @@
   :config
   (setq server-socket-dir
         (expand-file-name "~/.var/emacs-server"))
+  (unless (file-directory-p server-socket-dir)
+    (make-directory server-socket-dir t))
+  (unless (= (file-modes server-socket-dir) #o700)
+    (set-file-modes server-socket-dir #o700))
   (server-start))
-
 
 (use-package frame
   :ensure nil ;; built-in
