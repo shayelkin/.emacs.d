@@ -1,5 +1,10 @@
 ;;; lint.el --- Byte-compile (warnings are errors) and checkdoc user-lisp. -*- lexical-binding: t -*-
 
+;; Author: Shay Elkin <shay@elkin.io>
+;; SPDX-License-Identifier: MIT
+
+;; This file is not part of GNU Emacs.
+
 ;;; Commentary:
 
 ;; Run after test-helper.el.  Exits non-zero when any file has a warning.
@@ -16,8 +21,21 @@
 (require 'flymake)
 (require 'tab-line)
 
-(defconst lint--files
-  (directory-files (expand-file-name "user-lisp" test-helper-root) t "\\`[^.].*\\.el\\'"))
+(defconst lint--user-lisp-files
+  (directory-files test-helper-user-lisp t "\\`[^.].*\\.el\\'"))
+
+(defconst lint--init-directory (file-name-directory (directory-file-name test-helper-user-lisp)))
+
+(defconst lint--early-init (expand-file-name "early-init.el" lint--init-directory))
+
+;; init.el is byte-compiled by the smoke test, which has every package it uses installed.
+(defconst lint--init (expand-file-name "init.el" lint--init-directory))
+
+(defconst lint--files (append lint--user-lisp-files (list lint--early-init lint--init))
+  "Files checked by checkdoc.")
+
+(defconst lint--compiled-files (append lint--user-lisp-files (list lint--early-init))
+  "Files byte-compiled with warnings as errors.")
 
 (defun lint--byte-compile (file)
   "Byte-compile FILE to a temporary directory; return non-nil when it has no warnings."
@@ -39,7 +57,7 @@
           (progn (princ (format "checkdoc: %s\n%s\n" file (buffer-string))) nil)))))
 
 (let ((failures (seq-remove (lambda (file)
-                              (let ((compiled (lint--byte-compile file))
+                              (let ((compiled (or (not (member file lint--compiled-files)) (lint--byte-compile file)))
                                     (documented (lint--checkdoc file)))
                                 (and compiled documented)))
                             lint--files)))

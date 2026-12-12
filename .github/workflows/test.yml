@@ -17,8 +17,8 @@ jobs:
           version: '31.1'
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: test/.elpa
-          key: test-elpa-${{ hashFiles('test/test-helper.el') }}
+          path: user-lisp/test/.elpa
+          key: test-elpa-${{ hashFiles('user-lisp/test/test-helper.el') }}
       - run: make lint
 
   test:
@@ -30,8 +30,8 @@ jobs:
           version: '31.1'
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: test/.elpa
-          key: test-elpa-${{ hashFiles('test/test-helper.el') }}
+          path: user-lisp/test/.elpa
+          key: test-elpa-${{ hashFiles('user-lisp/test/test-helper.el') }}
       - run: make test
 
   smoke:

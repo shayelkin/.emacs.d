@@ -1,5 +1,10 @@
 ;;; shrink-expand-frame-tests.el --- Tests for shrink-expand-frame. -*- lexical-binding: t -*-
 
+;; Author: Shay Elkin <shay@elkin.io>
+;; SPDX-License-Identifier: MIT
+
+;; This file is not part of GNU Emacs.
+
 ;;; Commentary:
 
 ;; Batch Emacs has no window system, so frame geometry (`set-frame-width',

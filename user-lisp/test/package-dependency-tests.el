@@ -1,5 +1,10 @@
 ;;; package-dependency-tests.el --- Tests for package-dependency. -*- lexical-binding: t -*-
 
+;; Author: Shay Elkin <shay@elkin.io>
+;; SPDX-License-Identifier: MIT
+
+;; This file is not part of GNU Emacs.
+
 ;;; Commentary:
 
 ;;; Code:

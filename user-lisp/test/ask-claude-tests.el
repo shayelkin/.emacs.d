@@ -1,5 +1,10 @@
 ;;; ask-claude-tests.el --- Tests for ask-claude. -*- lexical-binding: t -*-
 
+;; Author: Shay Elkin <shay@elkin.io>
+;; SPDX-License-Identifier: MIT
+
+;; This file is not part of GNU Emacs.
+
 ;;; Commentary:
 
 ;; The real `claude' CLI is never run.  A stand-in executable named `claude' is put first on

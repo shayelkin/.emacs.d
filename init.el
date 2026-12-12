@@ -421,7 +421,7 @@
 (make-variable-buffer-local 'flymake-ignore-patterns)
 
 (defun my--flymake-filter-by-pattern (orig-fn &rest args)
-  "Advice around `flymake--publish-diagnostics'"
+  "Advice around `flymake--publish-diagnostics', calling ORIG-FN with ARGS minus ignored diagnostics."
   (if (null flymake-ignore-patterns)
       (apply orig-fn args)
     (let ((diags (car args)))

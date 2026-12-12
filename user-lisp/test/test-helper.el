@@ -3,10 +3,15 @@
 ;; Author: Shay Elkin <shay@elkin.io>
 ;; SPDX-License-Identifier: MIT
 
+;; This file is not part of GNU Emacs.
+
 ;;; Commentary:
 
-;; Load with: emacs -Q --batch --init-directory=<repo> -l test/test-helper.el -l <suite>
-;; `-Q' skips `user-lisp' activation, so it is done here, the way init does it.
+;; Load with: emacs -Q --batch -l user-lisp/test/test-helper.el -l <suite>
+;; `-Q' skips `user-lisp' activation, so it is done here, the way init does it, for the
+;; `user-lisp' directory this file lives in.
+;; `early-init.el' lists "test" in `user-lisp-ignored-directories' so that init doesn't compile
+;; or scan the tests; this file does the same, and puts its own directory on `load-path'.
 
 ;;; Code:
 
@@ -22,11 +27,16 @@
 (when (fboundp 'native-compile-async)
   (advice-add 'native-compile-async :override #'ignore))
 
-(defconst test-helper-root
-  (expand-file-name ".." (file-name-directory (or load-file-name buffer-file-name))))
+(defconst test-helper-dir
+  (file-name-directory (or load-file-name buffer-file-name))
+  "Directory of the tests, holding the isolated package and native-compilation caches.")
+
+(defconst test-helper-user-lisp
+  (file-name-as-directory (expand-file-name ".." test-helper-dir))
+  "The `user-lisp' directory under test.")
 
 ;; Don't pick up natively compiled copies from the user's own `eln-cache'; they'd bypass stubs.
-(setq native-comp-eln-load-path (list (expand-file-name "test/.eln/" test-helper-root)))
+(setq native-comp-eln-load-path (list (expand-file-name ".eln/" test-helper-dir)))
 
 (defconst test-helper-package-archives
   '(("gnu" . "https://elpa.gnu.org/packages/")
@@ -34,15 +44,18 @@
 
 ;; Already-installed test dependencies must be on `load-path' before `prepare-user-lisp'
 ;; byte-compiles `user-lisp', which `require's them.
-(setq package-user-dir (expand-file-name "test/.elpa" test-helper-root)
+(setq package-user-dir (expand-file-name ".elpa" test-helper-dir)
       package-archives test-helper-package-archives)
 (package-initialize)
 
+(setq user-lisp-directory test-helper-user-lisp)
+(add-to-list 'user-lisp-ignored-directories "test")
 (prepare-user-lisp)
 
-(unless (member (file-name-as-directory (expand-file-name "user-lisp" test-helper-root))
-                (mapcar #'file-name-as-directory load-path))
-  (error "user-lisp is not in `load-path'; run with --init-directory=%s" test-helper-root))
+(add-to-list 'load-path test-helper-dir)
+
+(unless (member test-helper-user-lisp (mapcar #'file-name-as-directory load-path))
+  (error "%s is not in `load-path'" test-helper-user-lisp))
 
 (defun test-helper-require-package (&rest packages)
   "Install PACKAGES into an isolated directory when missing, then `require' them."

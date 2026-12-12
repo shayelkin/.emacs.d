@@ -1,5 +1,10 @@
 ;;; my-mode-line-tests.el --- Tests for my-mode-line. -*- lexical-binding: t -*-
 
+;; Author: Shay Elkin <shay@elkin.io>
+;; SPDX-License-Identifier: MIT
+
+;; This file is not part of GNU Emacs.
+
 ;;; Commentary:
 
 ;; In batch Emacs `string-pixel-width' measures in columns, so one character is one pixel (two
