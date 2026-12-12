@@ -16,7 +16,6 @@
 
 ;;; Code:
 
-(require 'color)
 (require 'face-remap)
 (require 'nyan-mode)
 (require 'crc)
@@ -126,12 +125,19 @@ mouse-3: Toggle minor modes"
     (:eval (my--flymake-mode-line))
     mode-line-process))
 
-(defcustom mode-line-repo-background-colors-count 12
-  "How many colors to use to differentiate a buffer source by mode-line's background.
+(defcustom mode-line-repo-background-colors
+  '("#451111" "#165a38" "#310c31" "#2b4511" "#16165a" "#311f0c"
+    "#114545" "#5a1638" "#0c310c" "#2b1145" "#5a5a16" "#0c1f31")
+  "Mode-line background colors used to differentiate a buffer source.
 
-The hues picked are evenly spaced on the color wheel, and selecting which one to use for each
-buffer is determined by the local git repository it belongs to.  Values below 2 are treated as 2."
-  :type '(natnum)
+The color is picked by the local git repository a buffer belongs to.  Buffers outside any git
+repository, or with no colors set, keep the theme's mode-line color."
+  :type '(repeat color)
+  :group 'mode-line-faces)
+
+(defcustom mode-line-repo-foreground-color "#fff"
+  "Mode-line foreground color used along with `mode-line-repo-background-colors'."
+  :type 'color
   :group 'mode-line-faces)
 
 (defvar-local git-repo-id 'unset
@@ -144,16 +150,16 @@ Holds `unset' until looked up for the buffer.")
 (defvar-local mode-line-background-remap-cookie nil
   "Face-remap cookie for this buffer's mode-line, so re-applying doesn't stack.")
 
-(defun set-buffer-mode-line-background-hue (hue)
-  "Set this buffer's mode-line background to the given HUE, a number between 0.0 and 1.0, inclusive."
-  (interactive)
+(defun set-buffer-mode-line-background (color)
+  "Set this buffer's mode-line background to COLOR, or reset it when COLOR is nil."
   (when mode-line-background-remap-cookie
     (face-remap-remove-relative mode-line-background-remap-cookie)
     (setq mode-line-background-remap-cookie nil))
-  (when hue
+  (when color
     (setq mode-line-background-remap-cookie
-          (face-remap-add-relative 'mode-line-active :background
-                                   (apply 'color-rgb-to-hex (color-hsl-to-rgb hue 0.45 0.45))))))
+          (face-remap-add-relative 'mode-line-active
+                                   :foreground mode-line-repo-foreground-color
+                                   :background color))))
 
 (defun my--git-common-dir ()
   "Return the absolute path of this buffer's git common dir, or nil if there is none."
@@ -162,7 +168,7 @@ Holds `unset' until looked up for the buffer.")
                               "rev-parse" "--path-format=absolute" "--git-common-dir"))
       (car (split-string (buffer-string) "\n" t)))))
 
-(defun my--apply-mode-line-repo-background-hue ()
+(defun my--apply-mode-line-repo-background ()
   "Set a unique color for the mode-line, based on the git repository it belongs to."
   (when (eq git-repo-id 'unset)
     (setq git-repo-id
@@ -172,13 +178,12 @@ Holds `unset' until looked up for the buffer.")
                        (when-let* ((common-dir (my--git-common-dir)))
                          (file-name-nondirectory (string-remove-suffix "/.git" common-dir)))
                        my--git-repo-id-cache)))))
-  (let* ((colors-count (max 2 mode-line-repo-background-colors-count))
-         (hue-index (if (not git-repo-id) 0
-                      (1+ (% (crc-32 git-repo-id) (1- colors-count)))))
-         (hue (/ hue-index (float colors-count))))
-    (set-buffer-mode-line-background-hue hue)))
+  (set-buffer-mode-line-background
+   (when (and git-repo-id mode-line-repo-background-colors)
+     (nth (% (crc-32 git-repo-id) (length mode-line-repo-background-colors))
+          mode-line-repo-background-colors))))
 
-(add-hook 'after-change-major-mode-hook #'my--apply-mode-line-repo-background-hue)
+(add-hook 'after-change-major-mode-hook #'my--apply-mode-line-repo-background)
 
 (setq-default mode-line-format
               `(,@my--mode-line-format-left
@@ -249,7 +254,7 @@ BUFFERS are passed on to `tab-line-tab-name-truncated-buffer'."
 (custom-theme-set-faces
  'my-mode-line
  '(mode-line ((t (:inherit variable-pitch :height 1.2))))
- '(mode-line-active ((t (:inherit variable-pitch :height 1.2 :foreground "#fff"))))
+ '(mode-line-active ((t (:inherit variable-pitch :height 1.2))))
  '(mode-line-inactive ((t (:inherit variable-pitch :height 1.2))))
  '(tab-line ((t (:background "grey85" :foreground "black" :height 140 :inherit variable-pitch))))
  '(tab-line-tab ((t :box (:line-width (1 . -1) :color nil :style released-button) :inherit tab-line)))

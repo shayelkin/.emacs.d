@@ -457,58 +457,59 @@ Batch `format-mode-line' renders nothing, so it is replaced."
       (test-helper-check "a bare repository is its own common dir"
         (equal (my--git-common-dir) (directory-file-name default-directory))))))
 
-(defun my-mode-line-tests--applied-hue (repo-id)
-  "Hue chosen for a buffer whose `git-repo-id' is REPO-ID."
-  (let ((hue 'none))
-    (cl-letf (((symbol-function 'set-buffer-mode-line-background-hue)
-               (lambda (value) (setq hue value))))
+(defun my-mode-line-tests--applied-color (repo-id)
+  "Color chosen for a buffer whose `git-repo-id' is REPO-ID."
+  (let ((color 'none))
+    (cl-letf (((symbol-function 'set-buffer-mode-line-background)
+               (lambda (value) (setq color value))))
       (with-temp-buffer
         (setq git-repo-id repo-id)
-        (my--apply-mode-line-repo-background-hue)))
-    hue))
+        (my--apply-mode-line-repo-background)))
+    color))
 
-(ert-deftest my-mode-line-tests-hue-is-zero-outside-repositories ()
-  (test-helper-check "buffers outside any repository use hue 0"
-    (= 0.0 (my-mode-line-tests--applied-hue nil))))
+(ert-deftest my-mode-line-tests-no-color-outside-repositories ()
+  (test-helper-check-not "buffers outside any repository keep the theme's mode-line color"
+    (my-mode-line-tests--applied-color nil)))
 
-(ert-deftest my-mode-line-tests-hue-is-stable-and-in-range-per-repository ()
-  (test-helper-seed "my-mode-line-hue")
+(ert-deftest my-mode-line-tests-color-is-stable-and-a-repository-color-per-repository ()
+  (test-helper-seed "my-mode-line-color")
   (dotimes (_ 100)
     (let* ((id (test-helper-random-string 1 20 "abcdefghijklmnopqrstuvwxyz0123456789-_.日本é"))
-           (hue (my-mode-line-tests--applied-hue id))
-           (count mode-line-repo-background-colors-count))
-      (test-helper-check (format "hue for %S is one of the %d-1 repository slots, never the non-repository one"
-                                 id count)
-        (and (<= 1 (* hue count) (1- count))
-             (< (abs (- (* hue count) (round (* hue count)))) 1e-9)))
-      (test-helper-check "the same repository always gets the same hue"
-        (= hue (my-mode-line-tests--applied-hue id))))))
+           (color (my-mode-line-tests--applied-color id)))
+      (test-helper-check (format "color for %S is one of the repository colors" id)
+        (member color mode-line-repo-background-colors))
+      (test-helper-check "the same repository always gets the same color"
+        (equal color (my-mode-line-tests--applied-color id))))))
 
-(ert-deftest my-mode-line-tests-hues-spread-across-repositories ()
-  (test-helper-seed "my-mode-line-hue-spread")
-  (let ((hues (delete-dups
-               (cl-loop repeat 100
-                        collect (my-mode-line-tests--applied-hue
-                                 (test-helper-random-string 3 12 "abcdefghijklmnopqrstuvwxyz"))))))
-    (test-helper-check (format "100 random repositories use most of the available colors, got %d" (length hues))
-      (>= (length hues) 8))))
+(ert-deftest my-mode-line-tests-colors-spread-across-repositories ()
+  (test-helper-seed "my-mode-line-color-spread")
+  (let ((colors (delete-dups
+                 (cl-loop repeat 100
+                          collect (my-mode-line-tests--applied-color
+                                   (test-helper-random-string 3 12 "abcdefghijklmnopqrstuvwxyz"))))))
+    (test-helper-check (format "100 random repositories use most of the available colors, got %d" (length colors))
+      (>= (length colors) 8))))
 
-(ert-deftest my-mode-line-tests-hue-copes-with-degenerate-color-counts ()
-  (dolist (count '(0 1 2 3 100))
-    (let ((mode-line-repo-background-colors-count count))
-      (dolist (id '(nil "repo" "日本"))
-        (let ((hue (my-mode-line-tests--applied-hue id)))
-          (test-helper-check (format "%d colors and repository %S give a hue in [0, 1]" count id)
-            (and (numberp hue) (<= 0 hue 1))))))))
+(ert-deftest my-mode-line-tests-color-copes-with-a-single-color-list ()
+  (let ((mode-line-repo-background-colors '("#000001")))
+    (dolist (id '("repo" "日本"))
+      (test-helper-check (format "repository %S gets the only color" id)
+        (equal "#000001" (my-mode-line-tests--applied-color id))))))
+
+(ert-deftest my-mode-line-tests-no-color-with-an-empty-color-list ()
+  (let ((mode-line-repo-background-colors nil))
+    (dolist (id '(nil "repo" "日本"))
+      (test-helper-check-not (format "repository %S gets no color and no error when the list is empty" id)
+        (my-mode-line-tests--applied-color id)))))
 
 (ert-deftest my-mode-line-tests-repo-id-is-the-repository-directory-name ()
   (dolist (case '(("/a/b/myrepo/.git" . "myrepo") ("/a/b/bare.git" . "bare.git")
                   ("/a/b/we ird/.git" . "we ird")))
     (let ((my--git-repo-id-cache (make-hash-table :test 'equal)))
       (cl-letf (((symbol-function 'my--git-common-dir) (lambda () (car case)))
-                ((symbol-function 'set-buffer-mode-line-background-hue) #'ignore))
+                ((symbol-function 'set-buffer-mode-line-background) #'ignore))
         (with-temp-buffer
-          (my--apply-mode-line-repo-background-hue)
+          (my--apply-mode-line-repo-background)
           (test-helper-check (format "git dir %s maps to id %s" (car case) (cdr case))
             (equal git-repo-id (cdr case))))))))
 
@@ -517,16 +518,16 @@ Batch `format-mode-line' renders nothing, so it is replaced."
         (calls 0))
     (cl-letf (((symbol-function 'my--git-common-dir)
                (lambda () (cl-incf calls) "/a/repo/.git"))
-              ((symbol-function 'set-buffer-mode-line-background-hue) #'ignore))
+              ((symbol-function 'set-buffer-mode-line-background) #'ignore))
       (dotimes (_ 3)
         (with-temp-buffer
           (setq default-directory "/a/repo/")
-          (my--apply-mode-line-repo-background-hue)))
+          (my--apply-mode-line-repo-background)))
       (test-helper-check "git runs once for many buffers in the same directory"
         (= calls 1))
       (with-temp-buffer
         (setq default-directory "/a/other/")
-        (my--apply-mode-line-repo-background-hue))
+        (my--apply-mode-line-repo-background))
       (test-helper-check "a different directory is looked up separately"
         (= calls 2)))))
 
@@ -534,23 +535,23 @@ Batch `format-mode-line' renders nothing, so it is replaced."
   (let ((my--git-repo-id-cache (make-hash-table :test 'equal))
         (calls 0))
     (cl-letf (((symbol-function 'my--git-common-dir) (lambda () (cl-incf calls) nil))
-              ((symbol-function 'set-buffer-mode-line-background-hue) #'ignore))
+              ((symbol-function 'set-buffer-mode-line-background) #'ignore))
       (dotimes (_ 3)
         (with-temp-buffer
           (setq default-directory "/not/a/repo/")
-          (my--apply-mode-line-repo-background-hue)))
+          (my--apply-mode-line-repo-background)))
       (test-helper-check "directories outside repositories are remembered too"
         (= calls 1)))))
 
 (ert-deftest my-mode-line-tests-repo-id-is-looked-up-once-per-buffer ()
   (let ((calls 0))
     (cl-letf (((symbol-function 'my--git-common-dir) (lambda () (cl-incf calls) "/a/repo/.git"))
-              ((symbol-function 'set-buffer-mode-line-background-hue) #'ignore))
+              ((symbol-function 'set-buffer-mode-line-background) #'ignore))
       (with-temp-buffer
         (let ((my--git-repo-id-cache (make-hash-table :test 'equal)))
-          (my--apply-mode-line-repo-background-hue))
+          (my--apply-mode-line-repo-background))
         (let ((my--git-repo-id-cache (make-hash-table :test 'equal)))
-          (my--apply-mode-line-repo-background-hue))
+          (my--apply-mode-line-repo-background))
         (test-helper-check "once a buffer knows its repository, it doesn't ask git again"
           (= calls 1))))))
 
@@ -559,43 +560,38 @@ Batch `format-mode-line' renders nothing, so it is replaced."
   (seq-filter (lambda (spec) (and (listp spec) (plist-member spec :background)))
               (cdr (assq 'mode-line-active face-remapping-alist))))
 
-(ert-deftest my-mode-line-tests-background-hue-does-not-stack-remaps ()
+(ert-deftest my-mode-line-tests-background-does-not-stack-remaps ()
   (test-helper-seed "my-mode-line-remap")
   (with-temp-buffer
     (dotimes (_ 10)
-      (set-buffer-mode-line-background-hue (/ (random 100) 100.0))
-      (test-helper-check "re-applying a hue replaces the previous remap"
+      (set-buffer-mode-line-background (seq-random-elt mode-line-repo-background-colors))
+      (test-helper-check "re-applying a color replaces the previous remap"
         (= (length (my-mode-line-tests--background-specs)) 1)))))
 
-(defun my-mode-line-tests--hex-to-rgb (color)
-  "Components in [0, 1] of COLOR, a #RGB, #RRGGBB, #RRRGGGBBB or #RRRRGGGGBBBB string.
-
-`color-name-to-rgb' can't parse these without a display."
-  (let* ((digits (substring color 1))
-         (size (/ (length digits) 3)))
-    (cl-loop for i below 3
-             collect (/ (string-to-number (substring digits (* i size) (* (1+ i) size)) 16)
-                        (float (1- (expt 16 size)))))))
-
-(ert-deftest my-mode-line-tests-background-has-the-requested-hue-saturation-and-lightness ()
-  (test-helper-seed "my-mode-line-hsl")
+(ert-deftest my-mode-line-tests-background-is-the-requested-color ()
   (with-temp-buffer
-    (dotimes (_ 20)
-      (let ((hue (+ 0.05 (* 0.9 (/ (random 1000) 1000.0)))))
-        (set-buffer-mode-line-background-hue hue)
-        (let* ((background (plist-get (car (my-mode-line-tests--background-specs)) :background))
-               (hsl (apply #'color-rgb-to-hsl (my-mode-line-tests--hex-to-rgb background))))
-          (ert-info ((format "hue %f gave %s = %S" hue background hsl))
-            (test-helper-check "the hue is the requested one"
-              (< (abs (- (nth 0 hsl) hue)) 0.01))
-            (test-helper-check "saturation and lightness are the fixed 0.45"
-              (and (< (abs (- (nth 1 hsl) 0.45)) 0.01) (< (abs (- (nth 2 hsl) 0.45)) 0.01)))))))))
+    (dolist (color mode-line-repo-background-colors)
+      (set-buffer-mode-line-background color)
+      (test-helper-check (format "the remapped background is exactly %s" color)
+        (equal (mapcar (lambda (spec) (plist-get spec :background))
+                       (my-mode-line-tests--background-specs))
+               (list color))))))
 
-(ert-deftest my-mode-line-tests-nil-hue-removes-the-remap ()
+(ert-deftest my-mode-line-tests-foreground-follows-the-customization ()
   (with-temp-buffer
-    (set-buffer-mode-line-background-hue 0.5)
-    (set-buffer-mode-line-background-hue nil)
-    (test-helper-check-not "a nil hue clears the buffer's mode-line background"
+    (dolist (fg '("#fff" "#abcdef" "yellow"))
+      (let ((mode-line-repo-foreground-color fg))
+        (set-buffer-mode-line-background "#451111")
+        (test-helper-check (format "the remapped foreground is %s" fg)
+          (equal (mapcar (lambda (spec) (plist-get spec :foreground))
+                         (my-mode-line-tests--background-specs))
+                 (list fg)))))))
+
+(ert-deftest my-mode-line-tests-nil-color-removes-the-remap ()
+  (with-temp-buffer
+    (set-buffer-mode-line-background "#451111")
+    (set-buffer-mode-line-background nil)
+    (test-helper-check-not "a nil color clears the buffer's mode-line background"
       (my-mode-line-tests--background-specs))))
 
 (ert-deftest my-mode-line-tests-repository-color-is-applied-when-the-major-mode-changes ()
@@ -612,10 +608,8 @@ Batch `format-mode-line' renders nothing, so it is replaced."
                            (my-mode-line-tests--background-specs))))
             (test-helper-check "a buffer in a repository gets a background"
               (= (length in-repo) 1))
-            (test-helper-check "a buffer outside any repository gets one too"
-              (= (length outside) 1))
-            (test-helper-check "and the two differ"
-              (not (equal in-repo outside)))))))))
+            (test-helper-check-not "a buffer outside any repository keeps the theme's color"
+              outside)))))))
 
 (provide 'my-mode-line-tests)
 ;;; my-mode-line-tests.el ends here
