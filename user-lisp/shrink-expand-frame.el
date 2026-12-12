@@ -10,24 +10,31 @@
 
 ;;; Code:
 
+(defun shrink-expand-frame--check-direction (direction)
+  "Signal a `user-error' unless DIRECTION is `left' or `right'."
+  (unless (memq direction '(left right))
+    (user-error "DIRECTION must be `left' or `right', not %S" direction)))
+
 ;;;###autoload
 (defun shrink-frame-horizontally (&optional direction window)
   "Delete the window to the DIRECTION of WINDOW.
 
-DIRECTION should be one of `left', or `right'. If omitted, defaults to `left'.
-DIRECTION wraps: when it is is `left' and WINDOW is the left-most in the row,
-deletes the one to its right, and same for `right' and the right-most window.
+DIRECTION should be one of `left', or `right'.  If omitted, defaults to `left'.
+DIRECTION wraps: when it is `left' and WINDOW is the left-most in the row,
+deletes the right-most window in the row, and when it is `right' and WINDOW is
+the right-most, deletes the left-most one.
 
 When on a window system, also shrink the frame by the size of the deleted window."
   (interactive)
   (let* ((window (or window (selected-window)))
          (direction (or direction 'left)))
+    (shrink-expand-frame--check-direction direction)
     (if-let* ((window-to-delete (window-in-direction direction window nil nil t))
               (frame (window-frame window-to-delete))
               (shrink-by (window-total-width window-to-delete)))
         (progn
           (delete-window window-to-delete)
-          (when window-system
+          (when (display-graphic-p frame)
             (set-frame-width frame (- (frame-width frame) shrink-by))))
       (message "There is no other window in the row to delete."))))
 
@@ -36,11 +43,12 @@ When on a window system, also shrink the frame by the size of the deleted window
   (interactive)
   (let* ((frame (or frame (selected-frame)))
          (frame-width (frame-pixel-width frame))
-         (display-width (display-pixel-width)))
-    (when (> (+ (frame-parameter frame 'left) frame-width) display-width)
+         (display-width (display-pixel-width))
+         (position (frame-position frame)))
+    (when (> (+ (car position) frame-width) display-width)
       (set-frame-position frame
                           (max 0 (- display-width frame-width))
-                          (frame-parameter frame 'top)))))
+                          (cdr position)))))
 
 (defun shrink-expand-frame--is-fullwidth (&optional frame)
   "Returns non-nil if FRAME is `fullwidth', `fullboth', or `'maximized'."
@@ -51,10 +59,11 @@ When on a window system, also shrink the frame by the size of the deleted window
 (defun expand-frame-horizontally (&optional direction window)
   "Create a window to DIRECTION of WINDOW and on window system expand the frame as necessary.
 
-DIRECTION should be one of `left' or `right'. If omitted, defaults to `right'."
+DIRECTION should be one of `left' or `right'.  If omitted, defaults to `right'."
   (interactive)
   (let* ((window (or window (selected-window)))
          (direction (or direction 'right)))
+    (shrink-expand-frame--check-direction direction)
     (if-let*
         ((frame (window-frame window))
          (should-expand (and (display-graphic-p frame)
@@ -66,9 +75,11 @@ DIRECTION should be one of `left' or `right'. If omitted, defaults to `right'."
         (progn
           ;; set-frame-width first, to have window and the new window be the same size
           (set-frame-width frame (+ original-frame-width expand-by))
-          (shrink-expand-frame--move-frame-left-if-needed)
-          (unless (split-window window nil direction)
-            (set-frame-width frame original-frame-width)))
+          (shrink-expand-frame--move-frame-left-if-needed frame)
+          (let ((new-window nil))
+            (unwind-protect (setq new-window (split-window window nil direction))
+              (unless new-window
+                (set-frame-width frame original-frame-width)))))
       (split-window window nil direction))))
 
 (provide 'shrink-expand-frame)

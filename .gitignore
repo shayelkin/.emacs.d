@@ -2,6 +2,7 @@
 *.~undo-tree
 *~
 .DS_Store
+/.startup-baseline
 /eln-cache/
 /elpa/
 /org-persist/
@@ -9,3 +10,5 @@
 /transient/
 /tree-sitter/
 /user-lisp/.user-lisp-autoloads.el
+/user-lisp/test/.eln/
+/user-lisp/test/.elpa/

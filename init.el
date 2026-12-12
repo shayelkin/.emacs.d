@@ -14,10 +14,6 @@
 (when (version< emacs-version "30.1")
   (error "It is time to upgrade this Emacs installation!"))
 
-(when (version< emacs-version "31.1")
-  ;; https://www.gnu.org/software/emacs/manual/html_node/emacs/User-Lisp-Directory.html
-  (add-to-list 'load-path (expand-file-name "user-lisp" user-emacs-directory)))
-
 ;; Take effect early, before anything that may try to connect to a remote host
 (setq gnutls-verify-error t)
 
@@ -138,9 +134,32 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  user-lisp packages
+;;  user-lisp
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(unless user-lisp-directory
+  (setq user-lisp-directory (expand-file-name "user-lisp" user-emacs-directory)))
+
+(when (version< emacs-version "31.1")
+  (add-to-list 'load-path user-lisp-directory))
+
+;;; Install packages required by user-lisp packages if not already installed.
+(eval-when-compile
+  (require 'lisp-mnt)
+  (when-let* ((missing (seq-uniq
+                        (seq-mapcat
+                         (lambda (file)
+                           (seq-keep (lambda (requirement)
+                                       (let ((package (car requirement)))
+                                         (unless (or (eq package 'emacs)
+                                                     (locate-library (symbol-name package)))
+                                           package)))
+                                     (lm-package-requires file)))
+                         (directory-files user-lisp-directory t "\\`[^.].*\\.el\\'")))))
+    (package-refresh-contents)
+    (dolist (package missing)
+      (package-install package 'dont-select))))
 
 (use-package github-at-point
   :ensure nil ;; a user-lisp package
@@ -155,7 +174,8 @@
   :bind* (("C-{" . shrink-frame-horizontally)
           ("C-}" . expand-frame-horizontally)))
 
-(require 'my-mode-line)
+(use-package my-mode-line
+  :ensure nil) ;; a user-lisp package
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -400,7 +420,7 @@
 (make-variable-buffer-local 'flymake-ignore-patterns)
 
 (defun my--flymake-filter-by-pattern (orig-fn &rest args)
-  "Advice around `flymake--publish-diagnostics'"
+  "Advice around `flymake--publish-diagnostics', calling ORIG-FN with ARGS minus ignored diagnostics."
   (if (null flymake-ignore-patterns)
       (apply orig-fn args)
     (let ((diags (car args)))
@@ -521,7 +541,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (setq custom-file (expand-file-name "custom.el" user-emacs-directory))
-(load-file custom-file)
+(when (file-exists-p custom-file)
+  (load-file custom-file))
 
 (provide 'init)
 ;;; init.el ends here

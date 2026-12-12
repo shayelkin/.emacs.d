@@ -8,15 +8,15 @@
 
 ;;; Commentary:
 
-;; Does two things that should happen as early as possible, to speed up Emacs' startup speed:
-;; - Delay garbage collection until after startup.
-;; - Set the frame parameters before the first frame is redrawn, as updating an existing frame
-;;   can take >0.2s.
+;; Does things that should happen as early as possible, to speed up Emacs' startup speed.
 
 ;;; Code:
 
-;; Workaround for https://gcc.gnu.org/bugzilla/show_bug.cgi?id=120645
+;; Workaround for https://gcc.gnu.org/bugzilla/show_bug.cgi?id=120645.
 (setenv "MACOSX_DEPLOYMENT_TARGET" "15.0")
+
+;; Need to be set before `prepare-user-lisp' is run.
+(add-to-list 'user-lisp-ignored-directories "test")
 
 (setq gc-cons-threshold most-positive-fixnum
       gc-cons-percentage most-positive-fixnum)
@@ -26,6 +26,8 @@
             (setq gc-cons-threshold 10000000) ;; Emacs' default is 800000
             (setq gc-cons-percentage 0.1)))
 
+;; Set the frame parameters before the first frame is redrawn, as updating an existing frame
+;; can take >0.2s.
 (modify-all-frames-parameters
  '((height . 56)
    (width . 214)

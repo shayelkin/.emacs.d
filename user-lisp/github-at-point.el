@@ -10,18 +10,35 @@
 
 ;;; Code:
 
+(require 'browse-url)
+(require 'url-util)
+
+(defconst github-at-point--remote-regexp
+  (concat "\\`\\(?:"
+          "\\(?:ssh\\|git\\|https?\\)://\\(?:[^/@]+@\\)?github\\.com\\(?::[0-9]+\\)?/"
+          "\\|\\(?:[^/@:]+@\\)?github\\.com:"
+          "\\)\\([-A-Za-z0-9_.]+/[-A-Za-z0-9_.]+?\\)\\(?:\\.git\\)?/?\\'")
+  "Matches a git remote hosted on GitHub; group 1 is OWNER/REPOSITORY.")
+
 (defun github-at-point--git (&rest args)
   "Run git with ARGS and return its output as a list of lines, or nil on failure."
   (with-temp-buffer
-    (when (eq 0 (apply #'process-file "git" nil '(t nil) nil args))
+    (when (eq 0 (condition-case nil
+                    (apply #'process-file "git" nil '(t nil) nil args)
+                  (file-error nil)))
       (split-string (buffer-string) "\n" t))))
+
+(defun github-at-point--base-url (remote)
+  "Return the https URL of the GitHub repository REMOTE points to, or nil if it isn't one."
+  (when (string-match github-at-point--remote-regexp remote)
+    (concat "https://github.com/" (match-string 1 remote))))
 
 (defun github-at-point--remote-url ()
   "Return a URL for the current buffer's git remotes that are hosted on GitHub.
 
 If there are multiple GitHub hosted remotes, returns the first one."
   (seq-find
-   (lambda (r) (string-match-p "github\\.com" r))
+   #'github-at-point--base-url
    (mapcar
     (lambda (line) (substring line (1+ (string-match " " line))))
     (github-at-point--git "config" "--get-regexp" "^remote\\..*\\.url$"))))
@@ -31,20 +48,17 @@ If there are multiple GitHub hosted remotes, returns the first one."
   "Generate a GitHub link for current file position and copy it into the clipboard."
   (interactive)
   (if-let* ((filename (buffer-file-name))
+            (default-directory (file-name-directory filename))
             (remote (github-at-point--remote-url))
-            (base-url (replace-regexp-in-string
-                       "\\(git@github\\.com:\\|https://github\\.com/\\)\\(.*\\)\\.git$"
-                       "https://github.com/\\2"
-                       remote))
-            (relative-path (file-relative-name
-                            filename
-                            (car (github-at-point--git "rev-parse" "--show-toplevel"))))
+            (base-url (github-at-point--base-url remote))
+            (toplevel (car (github-at-point--git "rev-parse" "--show-toplevel")))
+            (relative-path (file-relative-name (file-truename filename) toplevel))
             (rev (car (github-at-point--git "rev-parse" "HEAD")))
             (url (format "%s/blob/%s/%s#L%d"
-                                base-url
-                                rev
-                                relative-path
-                                (line-number-at-pos))))
+                         base-url
+                         rev
+                         (mapconcat #'url-hexify-string (split-string relative-path "/") "/")
+                         (line-number-at-pos nil t))))
       (progn
         (when (called-interactively-p 'interactive)
           (browse-url url))
