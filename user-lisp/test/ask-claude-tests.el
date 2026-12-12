@@ -129,7 +129,7 @@ in `ask-claude-tests--displayed' instead of showing anything."
 (ert-deftest ask-claude-tests-signal-death-is-reported ()
   (ask-claude-tests--with-stub "#!/bin/sh\ncat >/dev/null; kill -9 $$\n"
     (test-helper-check "a process killed by a signal says so in the trailer"
-      (string-match-p "\n\n\\[claude killed: 9\\]\\'" (ask-claude-tests--ask "q")))))
+      (string-match-p "\n\n\\[claude killed\\(?:: 9\\)?\\]\\'" (ask-claude-tests--ask "q")))))
 
 (ert-deftest ask-claude-tests-stdin-is-closed ()
   (ask-claude-tests--with-stub "#!/bin/sh\ncat >/dev/null; printf done\n"

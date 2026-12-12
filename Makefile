@@ -11,10 +11,11 @@ lint:
 
 # One Emacs per suite: `my-mode-line' changes global state when loaded.
 test:
-	@set -e; for suite in $(SUITES); do \
+	@failed=; for suite in $(SUITES); do \
 	  echo "== $$suite"; \
-	  $(BATCH) -l user-lisp/test/test-helper.el -l $$suite -f ert-run-tests-batch-and-exit; \
-	done
+	  $(BATCH) -l user-lisp/test/test-helper.el -l $$suite -f ert-run-tests-batch-and-exit || failed="$$failed $$suite"; \
+	done; \
+	test -z "$$failed" || { echo "failed suites:$$failed"; exit 1; }
 
 # SKIP_TIMING=1 only checks that init.el loads without errors.
 smoke:
