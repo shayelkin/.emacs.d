@@ -134,7 +134,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  user-lisp packages
+;;  user-lisp
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -142,10 +142,9 @@
   (setq user-lisp-directory (expand-file-name "user-lisp" user-emacs-directory)))
 
 (when (version< emacs-version "31.1")
-  ;; https://www.gnu.org/software/emacs/manual/html_node/emacs/User-Lisp-Directory.html
   (add-to-list 'load-path user-lisp-directory))
 
-;;; Install packages required by user-lisp packages (if not already installed).
+;;; Install packages required by user-lisp packages if not already installed.
 (eval-when-compile
   (require 'lisp-mnt)
   (when-let* ((missing (seq-uniq

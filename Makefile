@@ -9,7 +9,6 @@ all: lint test smoke
 lint:
 	$(BATCH) -l user-lisp/test/test-helper.el -l user-lisp/test/lint.el
 
-# One Emacs per suite: `my-mode-line' changes global state when loaded.
 test:
 	@failed=; for suite in $(SUITES); do \
 	  echo "== $$suite"; \
@@ -17,6 +16,5 @@ test:
 	done; \
 	test -z "$$failed" || { echo "failed suites:$$failed"; exit 1; }
 
-# SKIP_TIMING=1 only checks that init.el loads without errors.
 smoke:
-	EMACS=$(EMACS) SKIP_TIMING=$(SKIP_TIMING) test/smoke.sh
+	EMACS=$(EMACS) test/smoke.sh

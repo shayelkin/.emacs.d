@@ -7,11 +7,6 @@
 
 ;;; Commentary:
 
-;; Batch Emacs has no window system, so frame geometry (`set-frame-width',
-;; `set-frame-position', `frame-position', display and frame pixel sizes) is stubbed and the
-;; tests check the decisions `shrink-expand-frame' makes from it.  Window deletion and
-;; splitting are real unless a test says otherwise.
-
 ;;; Code:
 
 (require 'test-helper)

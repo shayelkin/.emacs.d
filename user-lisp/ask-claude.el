@@ -51,8 +51,6 @@ When the region is active its contents are used as the default PROMPT."
                                     (goto-char (point-max))
                                     (insert (format "\n\n[claude %s]" (string-trim event))))
                                   (setq mode-line-process nil)))))))
-            ;; The prompt goes through stdin, so it can't be mistaken for an option and isn't
-            ;; limited by the size of the command line.
             (process-send-string proc prompt)
             (process-send-eof proc)))
       (error (kill-buffer buffer)

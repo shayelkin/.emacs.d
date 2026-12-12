@@ -7,13 +7,6 @@
 
 ;;; Commentary:
 
-;; In batch Emacs `string-pixel-width' measures in columns, so one character is one pixel (two
-;; for wide ones), and `format-mode-line' renders nothing.  Tests that need either say what is
-;; stubbed.  What a GUI frame would render (real faces' widths, the nyan image, fringes) can't
-;; be checked here.
-;;
-;; `my-mode-line' changes global state when loaded, which is fine for a throwaway process.
-
 ;;; Code:
 
 (require 'test-helper)

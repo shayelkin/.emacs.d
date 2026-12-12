@@ -46,4 +46,4 @@ jobs:
           path: |
             elpa
           key: init-elpa-${{ hashFiles('init.el') }}
-      - run: make smoke SKIP_TIMING=1
+      - run: make smoke SMOKE_INIT_DIRECTORY=${{ github.workspace }}

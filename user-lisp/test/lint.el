@@ -7,8 +7,6 @@
 
 ;;; Commentary:
 
-;; Run after test-helper.el.  Exits non-zero when any file has a warning.
-
 ;;; Code:
 
 (require 'test-helper)

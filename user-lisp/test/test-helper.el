@@ -7,12 +7,6 @@
 
 ;;; Commentary:
 
-;; Load with: emacs -Q --batch -l user-lisp/test/test-helper.el -l <suite>
-;; `-Q' skips `user-lisp' activation, so it is done here, the way init does it, for the
-;; `user-lisp' directory this file lives in.
-;; `early-init.el' lists "test" in `user-lisp-ignored-directories' so that init doesn't compile
-;; or scan the tests; this file does the same, and puts its own directory on `load-path'.
-
 ;;; Code:
 
 (require 'ert)

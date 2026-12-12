@@ -129,6 +129,19 @@
     (test-helper-check-not "without git on `exec-path' the result is nil rather than an error"
       (github-at-point--git "rev-parse" "HEAD"))))
 
+(ert-deftest github-at-point-tests-git-unusable-executable-is-nil ()
+  (test-helper-with-plain-dir dir
+    (let ((exec-path (list dir)))
+      (with-temp-file (expand-file-name "git" dir) (insert "#!/bin/sh\n"))
+      (set-file-modes (expand-file-name "git" dir) #o644)
+      (test-helper-check-not "a `git' that isn't executable gives nil rather than a permission error"
+        (github-at-point--git "rev-parse" "HEAD")))))
+
+(ert-deftest github-at-point-tests-git-in-a-missing-directory-is-nil ()
+  (let ((default-directory (file-name-as-directory (expand-file-name "no-such-dir" temporary-file-directory))))
+    (test-helper-check-not "running git where default-directory doesn't exist gives nil"
+      (github-at-point--git "rev-parse" "HEAD"))))
+
 (ert-deftest github-at-point-tests-ignores-git-variables-of-the-environment ()
   (let ((process-environment (append '("GIT_DIR=/nonexistent" "GIT_WORK_TREE=/nonexistent"
                                        "GIT_INDEX_FILE=/nonexistent")

@@ -10,6 +10,7 @@
 
 ;;; Code:
 
+(require 'browse-url)
 (require 'url-util)
 
 (defconst github-at-point--remote-regexp
@@ -24,7 +25,7 @@
   (with-temp-buffer
     (when (eq 0 (condition-case nil
                     (apply #'process-file "git" nil '(t nil) nil args)
-                  (file-missing nil)))
+                  (file-error nil)))
       (split-string (buffer-string) "\n" t))))
 
 (defun github-at-point--base-url (remote)

@@ -7,10 +7,6 @@
 
 ;;; Commentary:
 
-;; The real `claude' CLI is never run.  A stand-in executable named `claude' is put first on
-;; `exec-path', so the process is really started with the arguments and stdin `ask-claude'
-;; builds, and what it prints is what the buffer receives.
-
 ;;; Code:
 
 (require 'test-helper)
