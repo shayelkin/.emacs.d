@@ -117,21 +117,6 @@
 (when (< split-width-threshold (frame-parameter nil 'width))
   (split-window-horizontally))
 
-(defun rename-file-and-buffer (new-name)
-  "Renames both the current buffer and the file it's visiting to NEW-NAME."
-  (interactive "sNew name: ")
-  (let ((name (buffer-name))
-        (filename (buffer-file-name)))
-    (if (not filename)
-        (message "Buffer '%s' is not visiting a file!" name)
-      (if (get-buffer new-name)
-          (message "A buffer named '%s' already exists!" new-name)
-        (progn
-          (rename-file name new-name 1)
-          (rename-buffer new-name)
-          (set-visited-file-name new-name)
-          (set-buffer-modified-p nil))))))
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  user-lisp
@@ -144,7 +129,7 @@
 (when (version< emacs-version "31.1")
   (add-to-list 'load-path user-lisp-directory))
 
-;;; Install packages required by user-lisp packages if not already installed.
+;; Install packages required by user-lisp packages if not already installed.
 (eval-when-compile
   (require 'lisp-mnt)
   (when-let* ((missing (seq-uniq
@@ -160,6 +145,10 @@
     (package-refresh-contents)
     (dolist (package missing)
       (package-install package 'dont-select))))
+
+(use-package my-misc
+  :ensure nil ;; a user-lisp package
+  :bind ("C-c i" . indent-whole-buffer))
 
 (use-package github-at-point
   :ensure nil ;; a user-lisp package
@@ -352,8 +341,8 @@
 
 (use-package ghostel
   :vc (:url "https://github.com/dakra/ghostel"
-       :lisp-dir "lisp"
-       :rev :newest)
+            :lisp-dir "lisp"
+            :rev :newest)
   :custom (ghostel-spinner-type 'half-circle)
   :hook (after-init . ghostel-compile-global-mode)
   :bind ("<f12>" . ghostel))
