@@ -1,7 +1,7 @@
 ;;; github-at-point.el --- Get a GitHub link for the point. -*- lexical-binding: t -*-
 
 ;; Author: Shay Elkin <shay@elkin.io>
-;; Package-Requires: ((emacs "30.1"))
+;; Package-Requires: ((emacs "30.1") (dash "2.20.0"))
 ;; SPDX-License-Identifier: MIT
 
 ;; This file is not part of GNU Emacs.
@@ -12,6 +12,7 @@
 
 (require 'browse-url)
 (require 'url-util)
+(require 'dash)
 
 (defconst github-at-point--remote-regexp
   (concat "\\`\\(?:"
@@ -37,11 +38,9 @@
   "Return a URL for the current buffer's git remotes that are hosted on GitHub.
 
 If there are multiple GitHub hosted remotes, returns the first one."
-  (seq-find
-   #'github-at-point--base-url
-   (mapcar
-    (lambda (line) (substring line (1+ (string-match " " line))))
-    (github-at-point--git "config" "--get-regexp" "^remote\\..*\\.url$"))))
+  (->> (github-at-point--git "config" "--get-regexp" "^remote\\..*\\.url$")
+    (--map (substring it (1+ (string-match " " it))))
+    (-first #'github-at-point--base-url)))
 
 ;;;###autoload
 (defun github-at-point ()

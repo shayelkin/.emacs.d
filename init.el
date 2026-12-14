@@ -2,7 +2,7 @@
 
 ;; Author: Shay Elkin <shay@elkin.io>
 ;; SPDX-License-Identifier: MIT
-;; Package-Requires: ((emacs "30.1"))
+;; Package-Requires: ((emacs "30.1") (dash "2.20.0"))
 
 ;; This file is not part of GNU Emacs.
 
@@ -132,19 +132,15 @@
 ;; Install packages required by user-lisp packages if not already installed.
 (eval-when-compile
   (require 'lisp-mnt)
-  (when-let* ((missing (seq-uniq
-                        (seq-mapcat
-                         (lambda (file)
-                           (seq-keep (lambda (requirement)
-                                       (let ((package (car requirement)))
-                                         (unless (or (eq package 'emacs)
-                                                     (locate-library (symbol-name package)))
-                                           package)))
-                                     (lm-package-requires file)))
-                         (directory-files user-lisp-directory t "\\`[^.].*\\.el\\'")))))
+  (use-package dash
+    :ensure t)
+  (when-let* ((missing (->> (directory-files user-lisp-directory t "\\`[^.].*\\.el\\'")
+                         (-mapcat #'lm-package-requires)
+                         (-map #'car)
+                         (--remove (or (eq it 'emacs)
+                                       (locate-library (symbol-name it)))))))
     (package-refresh-contents)
-    (dolist (package missing)
-      (package-install package 'dont-select))))
+    (-each (-distinct missing) #'package-install)))
 
 (use-package my-misc
   :ensure nil ;; a user-lisp package
@@ -299,6 +295,9 @@
 
 (use-package yasnippet
   :defer t)
+
+(use-package dash
+  :hook (emacs-lisp-mode . dash-fontify-mode))
 
 ;; (use-package smtpmail
 ;;   :autoload smtpmail-send-it

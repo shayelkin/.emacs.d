@@ -42,6 +42,16 @@
       package-archives test-helper-package-archives)
 (package-initialize)
 
+(defun test-helper-require-package (&rest packages)
+  "Install PACKAGES into an isolated directory when missing, then `require' them."
+  (when-let* ((missing (seq-remove #'package-installed-p packages)))
+    (package-refresh-contents)
+    (mapc #'package-install missing))
+  (mapc #'require packages))
+
+;; `prepare-user-lisp' byte-compiles files that `require' dash.
+(test-helper-require-package 'dash)
+
 (setq user-lisp-directory test-helper-user-lisp)
 (add-to-list 'user-lisp-ignored-directories "test")
 (prepare-user-lisp)
@@ -50,13 +60,6 @@
 
 (unless (member test-helper-user-lisp (mapcar #'file-name-as-directory load-path))
   (error "%s is not in `load-path'" test-helper-user-lisp))
-
-(defun test-helper-require-package (&rest packages)
-  "Install PACKAGES into an isolated directory when missing, then `require' them."
-  (when-let* ((missing (seq-remove #'package-installed-p packages)))
-    (package-refresh-contents)
-    (mapc #'package-install missing))
-  (mapc #'require packages))
 
 (defmacro test-helper-check (message form)
   "Assert FORM, reporting MESSAGE when it fails."
