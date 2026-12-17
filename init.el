@@ -2,7 +2,7 @@
 
 ;; Author: Shay Elkin <shay@elkin.io>
 ;; SPDX-License-Identifier: MIT
-;; Package-Requires: ((emacs "30.1") (dash "2.20.0"))
+;; Package-Requires: ((emacs "30.1") (dash "2.18.0"))
 
 ;; This file is not part of GNU Emacs.
 
@@ -10,7 +10,7 @@
 
 ;;; Code:
 
-;; Don't bother with backwards compatibility for pre-2025 Emacsen.
+;; Don't bother with backwards compatibility for pre-2025 Emacs.
 (when (version< emacs-version "30.1")
   (error "It is time to upgrade this Emacs installation!"))
 
@@ -33,22 +33,29 @@
   (require 'use-package)
   (require 'use-package-ensure))
 
-(setq use-package-always-ensure t)
+(setq
+ package-archives '(("gnu" .  "https://elpa.gnu.org/packages/")
+                    ("melpa" . "https://melpa.org/packages/"))
+ use-package-always-ensure t
+ use-package-compute-statistics t
+ ;; `use-package-ensure-elpa' loads package.el unconditionally, which pulls in
+ ;; url-handlers and costs ~100ms. Only reach for it when something is missing.
+ use-package-ensure-function (lambda (name args state &optional no-refresh)
+                               (unless (seq-every-p
+                                        (lambda (arg)
+                                          (and (not (consp arg)) ; `:pin' needs the real thing
+                                               (package-installed-p
+                                                (if (eq arg t)
+                                                    (use-package-as-symbol name)
+                                                  arg))))
+                                        args)
+                                 (use-package-ensure-elpa name args state no-refresh))))
 
-(setq use-package-compute-statistics t
-      ;; `use-package-ensure-elpa' loads package.el unconditionally, which pulls in
-      ;; url-handlers and costs ~100ms. Only reach for it when something is missing.
-      use-package-ensure-function
-      (lambda (name args state &optional no-refresh)
-        (unless (seq-every-p (lambda (arg)
-                               (and (not (consp arg)) ; `:pin' needs the real thing
-                                    (package-installed-p
-                                     (if (eq arg t) (use-package-as-symbol name) arg))))
-                             args)
-          (use-package-ensure-elpa name args state no-refresh))))
+;; Declare dash early, as we use it throughout.
+(use-package dash
+  :ensure t
+  :hook (emacs-lisp-mode . dash-fontify-mode))
 
-(setq package-archives '(("gnu" .  "https://elpa.gnu.org/packages/")
-                         ("melpa" . "https://melpa.org/packages/")))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -61,57 +68,54 @@
 
 (when on-mac-window-system
   (setq mac-option-modifier 'meta)
-
   ;; Like `exec-path-from-shell' but faster, as it just gets PATH from bash or zsh,
   ;; which is all I care for.
-  (let ((path-string (string-trim
-                      (with-temp-buffer
-                        (call-process (getenv "SHELL") nil t nil "-lc" "echo $PATH")
-                        (buffer-string)))))
+  (when-let* ((path-string
+             (condition-case
+                 err
+                 (string-trim
+                  (with-temp-buffer
+                    (call-process (getenv "SHELL") nil t nil "-lc" "echo $PATH")
+                    (buffer-string)))
+               (t (message "Failed to get PATH from shell: %s" (error-message-string err))))))
     (setq exec-path (parse-colon-path path-string))
     (setenv "PATH" path-string)))
 
+(setq
 ;; Important optimization: having the scratch buffer be `lisp-interaction-mode'
 ;; costs ~150ms at startup.
-(setq initial-major-mode 'fundamental-mode)
-
-(setq delete-by-moving-to-trash t
-      blink-cursor-blinks       2
-      inhibit-startup-message   t
-      ring-bell-function        'ignore
-      show-trailing-whitespace  t
-      create-lockfiles          nil
-      ;; See https://debbugs.gnu.org/cgi/bugreport.cgi?msg=5;bug=55737
-      read-process-output-max   65535
-      use-dialog-box            nil
-      use-short-answers         t
-      ;; TAB indents, or if already indented, complete-at-point.
-      tab-always-indent         'complete
-      ;; Small speed up by not bothering with VCs other than git
-      vc-handled-backends       '(Git))
-
-(setq read-file-name-completion-ignore-case t)
+ initial-major-mode 'fundamental-mode
+ delete-by-moving-to-trash t
+ blink-cursor-blinks 2
+ inhibit-startup-message t
+ ring-bell-function 'ignore
+ show-trailing-whitespace t
+ create-lockfiles nil
+ ;; See https://debbugs.gnu.org/cgi/bugreport.cgi?msg=5;bug=55737
+ read-process-output-max 65535
+ use-dialog-box nil
+ use-short-answers t
+ ;; TAB indents, or if already indented, complete-at-point.
+ tab-always-indent 'complete
+ ;; Small speed up by not bothering with VCs other than git
+ vc-handled-backends '(Git)
+ read-file-name-completion-ignore-case t
+ js-indent-level 2
+ frame-title-format '(buffer-file-name (:eval (abbreviate-file-name (buffer-file-name))) "%b"))
 
 (setq-default cursor-type 'hbar
               indent-tabs-mode nil
               fill-column 99)
 
-(add-hook 'before-save-hook #'delete-trailing-whitespace)
-
-(column-number-mode t)
-
-(add-hook 'text-mode-hook #'turn-on-auto-fill)
-(add-hook 'text-mode-hook #'visual-line-mode)
-
-(add-hook 'prog-mode-hook #'electric-pair-local-mode)
-(setq js-indent-level 2)
-
 (setopt Buffer-menu-group-by '(Buffer-menu-group-by-mode)
         text-mode-ispell-word-completion nil)
 
-(setq frame-title-format '(buffer-file-name
-                           (:eval (abbreviate-file-name (buffer-file-name)))
-                           "%b"))
+(column-number-mode t)
+
+(add-hook 'before-save-hook #'delete-trailing-whitespace)
+(add-hook 'text-mode-hook #'turn-on-auto-fill)
+(add-hook 'text-mode-hook #'visual-line-mode)
+(add-hook 'prog-mode-hook #'electric-pair-local-mode)
 
 ;; Split the inital frame
 (when (< split-width-threshold (frame-parameter nil 'width))
@@ -132,13 +136,12 @@
 ;; Install packages required by user-lisp packages if not already installed.
 (eval-when-compile
   (require 'lisp-mnt)
-  (use-package dash
-    :ensure t)
+  (require 'dash)
   (when-let* ((missing (->> (directory-files user-lisp-directory t "\\`[^.].*\\.el\\'")
-                         (-mapcat #'lm-package-requires)
-                         (-map #'car)
-                         (--remove (or (eq it 'emacs)
-                                       (locate-library (symbol-name it)))))))
+                            (-mapcat #'lm-package-requires)
+                            (-map #'car)
+                            (--remove (or (eq it 'emacs)
+                                          (locate-library (symbol-name it)))))))
     (package-refresh-contents)
     (-each (-distinct missing) #'package-install)))
 
@@ -214,15 +217,18 @@
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(use-package display-line-numbers :config (global-display-line-numbers-mode 1))
-(use-package paren        :config (show-paren-mode))
-(use-package windmove     :config (windmove-default-keybindings))
-(use-package which-key    :config (which-key-mode))
+(use-package display-line-numbers
+  :config (global-display-line-numbers-mode 1))
+(use-package paren
+  :config (show-paren-mode))
+(use-package windmove
+  :config (windmove-default-keybindings))
+(use-package which-key
+  :config (which-key-mode))
 
 (use-package server
   :config
-  (setq server-socket-dir
-        (expand-file-name "~/.var/emacs-server"))
+  (setq server-socket-dir (expand-file-name "~/.var/emacs-server"))
   (unless (file-directory-p server-socket-dir)
     (make-directory server-socket-dir t))
   (unless (= (file-modes server-socket-dir) #o700)
@@ -250,8 +256,12 @@
   :bind ("<f10>" . sr-speedbar-toggle))
 
 (use-package speedbar
-  :defer t   ;; See comment on the use-package stanza for `sr-speedbar'.
+  :defer t   ;; See comment on `sr-speedbar' above.
   :custom (speedbar-show-unknown-files t))
+
+(use-package face-remap
+  :custom (buffer-face-mode-face 'variable-pitch-text)
+  :hook (markdown-ts-mode . buffer-face-mode))
 
 (use-package markdown-ts-mode
   :mode "\\.md\\'"
@@ -282,7 +292,8 @@
   ;; Show corfu-info-documentation in a popup
   (corfu-popupinfo-mode))
 
-(use-package vertico :config (vertico-mode))
+(use-package vertico
+  :config (vertico-mode))
 
 (use-package marginalia
   :after vertico
@@ -295,18 +306,6 @@
 
 (use-package yasnippet
   :defer t)
-
-(use-package dash
-  :hook (emacs-lisp-mode . dash-fontify-mode))
-
-;; (use-package smtpmail
-;;   :autoload smtpmail-send-it
-;;   :custom
-;;   (send-mail-function 'smtpmail-send-it)
-;;   (smtpmail-smtp-server "smtp.gmail.com")
-;;   (smtpmail-smtp-service 465)
-;;   (smtpmail-stream-type 'ssl)
-;;   (smtpmail-servers-requiring-authorization "\\.gmail\\.com"))
 
 ;; Buttonize URLs and e-mail addresses.
 (use-package goto-addr
@@ -390,12 +389,18 @@
   :hook ((go-ts-mode . (lambda ()
                          (setq-local indent-tabs-mode nil)))))
 
-(use-package awk-ts-mode      :mode "\\.[mg]?awk\\'")
-(use-package perl-ts-mode     :mode "\\.pl\\'")
-(use-package protobuf-ts-mode :mode "\\.proto\\'")
-(use-package scala-ts-mode    :mode "\\.sc\\(ala\\)?\\'" "\\.sbt\\'")
-(use-package swift-ts-mode    :mode "\\.swift\\'")
-(use-package terraform-mode   :mode "\\.t\\(f\\(vars\\)?\\|ofu\\)\\'")
+(use-package awk-ts-mode
+  :mode "\\.[mg]?awk\\'")
+(use-package perl-ts-mode
+  :mode "\\.pl\\'")
+(use-package protobuf-ts-mode
+  :mode "\\.proto\\'")
+(use-package scala-ts-mode
+  :mode "\\.sc\\(ala\\)?\\'" "\\.sbt\\'")
+(use-package swift-ts-mode
+  :mode "\\.swift\\'")
+(use-package terraform-mode
+  :mode "\\.t\\(f\\(vars\\)?\\|ofu\\)\\'")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -424,7 +429,8 @@
   :custom
   (flymake-fringe-indicator-position 'right-fringe)
   (flymake-wrap-around t)
-  :config (advice-add 'flymake--publish-diagnostics :around  #'my--flymake-filter-by-pattern)
+  :config
+  (advice-add 'flymake--publish-diagnostics :around  #'my--flymake-filter-by-pattern)
   :bind
   ("<f7>" . flymake-show-buffer-diagnostics)
   (:map flymake-mode-map
@@ -432,7 +438,8 @@
         ("M-p" . flymake-goto-prev-error))
   ;; Usually flymake-mode would be started by Eglot, but `emacs-lisp-mode'
   ;; doesn't use LSP/Eglot.
-  :hook (emacs-lisp-mode . flymake-mode))
+  :hook
+  (emacs-lisp-mode . flymake-mode))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -500,27 +507,22 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (use-package xt-mouse
-  :if (version< emacs-version "31") ;; auto-enabled in Emacs 31
-  :commands xterm-mouse-mode
-  :init
-  ;; can't use `:hook', as after-make-frame-functions doesn't have a -hook suffix.
-  (add-hook 'after-make-frame-functions (lambda (&optional frame)
-                                          (unless (display-graphic-p frame)
-                                            (xterm-mouse-mode)))))
+  :if (version< emacs-version "31") ;; Auto-enabled in Emacs 31
+  :init (xterm-mouse-mode))
 
 (defun hide-menu-bar-on-text-frames (&optional frame)
   "Toggle the menu bar for FRAME only on macOS graphic display."
   (let ((frame (or frame (selected-frame))))
     (set-frame-parameter frame 'menu-bar-lines
-                         (if (and on-mac-window-system
-                                  (display-graphic-p frame)) 1 0))))
+                         (if (and on-mac-window-system (display-graphic-p frame))
+                             1
+                           0))))
 
 (add-hook 'after-make-frame-functions #'hide-menu-bar-on-text-frames)
 
 ;; Also apply to the already created initial frame.
 (dolist (frame (frame-list))
-  (hide-menu-bar-on-text-frames frame)
-  (unless (display-graphic-p) (xterm-mouse-mode)))
+  (hide-menu-bar-on-text-frames frame))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
