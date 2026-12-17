@@ -30,7 +30,7 @@
                                          flymake-mode-line-warning-counter
                                          flymake-mode-line-note-counter " "))
 
-(defvar my--flymake-empty-counters-propertized-str
+(defconst my--flymake-empty-counters-propertized-str
   `(:propertize ("✔ ")
                 help-echo "mouse-1: Check now"
                 local-map ,(let ((map (make-sparse-keymap)))
@@ -40,13 +40,10 @@
 (defun my--flymake-mode-line ()
   "Mode line construct for Flymake information."
   (when (bound-and-true-p flymake-mode)
-    (let* ((exception (format-mode-line flymake-mode-line-exception))
-           (counters (format-mode-line flymake-mode-line-counters))
-           ;; Extract the counters and sum them
-           (counters-sum (apply #'+ (mapcar #'string-to-number (split-string counters "[^0-9]+" t)))))
+    (let* ((exception (format-mode-line flymake-mode-line-exception)))
       (list
        exception
-       (cond ((> counters-sum 0) counters)
+       (cond ((flymake-diagnostics) (format-mode-line flymake-mode-line-counters))
              ((length= exception 0) my--flymake-empty-counters-propertized-str))))))
 
 ;; The default value for mode-line-buffer-identification is ("%12b"), I want just " %b ".

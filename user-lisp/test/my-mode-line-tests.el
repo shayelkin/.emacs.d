@@ -46,15 +46,17 @@
 
 ;;; Flymake
 
-(defun my-mode-line-tests--flymake (exception counters)
+(defun my-mode-line-tests--flymake (exception counters diagnostics)
   "Mode line construct with flymake on, EXCEPTION and COUNTERS as given.
 
-Batch `format-mode-line' renders nothing, so it is replaced by one that passes strings through."
+DIAGNOSTICS is what `flymake-diagnostics' returns.  Batch `format-mode-line' renders nothing, so it
+is replaced by one that passes strings through."
   (let ((flymake-mode t)
         (flymake-mode-line-exception exception)
         (flymake-mode-line-counters counters))
     (cl-letf (((symbol-function 'format-mode-line)
-               (lambda (format &rest _) (if (stringp format) format ""))))
+               (lambda (format &rest _) (if (stringp format) format "")))
+              ((symbol-function 'flymake-diagnostics) (lambda (&rest _) diagnostics)))
       (my--flymake-mode-line))))
 
 (ert-deftest my-mode-line-tests-flymake-is-nil-when-mode-is-off ()
@@ -67,35 +69,33 @@ Batch `format-mode-line' renders nothing, so it is replaced by one that passes s
   (dotimes (_ 30)
     (let* ((errors (random 5))
            (warnings (random 5))
-           (notes (1+ (random 5)))
+           (notes (random 5))
            (counters (format "%d %d %d " errors warnings notes))
-           (result (my-mode-line-tests--flymake "" counters)))
+           (result (my-mode-line-tests--flymake "" counters '(diagnostic))))
       (test-helper-check (format "counters %S are displayed as they are" counters)
         (equal (cadr result) counters)))))
 
-(ert-deftest my-mode-line-tests-flymake-counts-digits-in-odd-counter-text ()
-  (dolist (case '(("E1" . t) ("1e3" . t) ("-1" . t) ("W 00001 " . t) ("99999999999999999999" . t)
-                  ("E0 W0 N0" . nil) ("none" . nil) ("" . nil) ("   " . nil) ("-0" . nil)))
-    (let ((result (my-mode-line-tests--flymake "" (car case))))
-      (test-helper-check (format "counters %S %s" (car case)
-                                 (if (cdr case) "are shown" "mean all clear"))
-        (eq (equal (cadr result) (car case)) (cdr case))))))
+(ert-deftest my-mode-line-tests-flymake-shows-counter-text-as-is-when-there-are-diagnostics ()
+  (dolist (counters '("E1" "1e3" "-1" "W 00001 " "E0 W0 N0" "none" "" "   " "-0"))
+    (let ((result (my-mode-line-tests--flymake "" counters '(diagnostic))))
+      (test-helper-check (format "counters %S are shown verbatim, whatever their text" counters)
+        (equal (cadr result) counters)))))
 
 (ert-deftest my-mode-line-tests-flymake-shows-checkmark-when-clean ()
-  (dolist (counters '("" "   " "0 0 0 "))
-    (let ((result (my-mode-line-tests--flymake "" counters)))
-      (test-helper-check (format "counters %S mean no diagnostics, so a checkmark is shown" counters)
+  (dolist (counters '("" "   " "0 0 0 " "E1" "3 2 1 "))
+    (let ((result (my-mode-line-tests--flymake "" counters nil)))
+      (test-helper-check (format "no diagnostics means a checkmark, whatever the counters %S" counters)
         (eq (cadr result) my--flymake-empty-counters-propertized-str)))))
 
 (ert-deftest my-mode-line-tests-flymake-exception-replaces-checkmark ()
-  (let ((result (my-mode-line-tests--flymake " ![err]" "")))
+  (let ((result (my-mode-line-tests--flymake " ![err]" "" nil)))
     (test-helper-check "an exception is shown"
       (equal (car result) " ![err]"))
     (test-helper-check-not "with an exception the all-clear checkmark would be misleading"
       (cadr result))))
 
 (ert-deftest my-mode-line-tests-flymake-exception-and-counters-are-both-shown ()
-  (let ((result (my-mode-line-tests--flymake " ![err]" "2 0 0 ")))
+  (let ((result (my-mode-line-tests--flymake " ![err]" "2 0 0 " '(diagnostic))))
     (test-helper-check "the exception is shown"
       (equal (car result) " ![err]"))
     (test-helper-check "so are the counters"
