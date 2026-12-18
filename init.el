@@ -165,6 +165,12 @@
 (use-package my-mode-line
   :ensure nil) ;; a user-lisp package
 
+(use-package md-preview
+  :ensure nil ;; a user-lisp package
+  :ensure-system-package (pandoc)
+  :after markdown-ts-mode
+  :bind (:map markdown-ts-mode-map ("C-c v" . md-preview)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  Key Bindings
@@ -245,6 +251,12 @@
   (window-divider ((t (:inherit default))))
   :config
   (window-divider-mode 1))
+
+(use-package xwidget
+  :ensure nil ;; built-in
+  :hook (xwidget-webkit-mode . (lambda ()
+                                 (display-line-numbers-mode -1)
+                                 (goto-address-mode -1))))
 
 (use-package sr-speedbar
   ;; Don't :after speedbar, as then use-package won't bind-key. Instead, :defer
