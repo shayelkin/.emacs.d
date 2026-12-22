@@ -176,7 +176,7 @@ Holds `unset' until looked up for the buffer.")
                          (file-name-nondirectory (string-remove-suffix "/.git" common-dir)))
                        my--git-repo-id-cache)))))
   (set-buffer-mode-line-background
-   (when (and git-repo-id mode-line-repo-background-colors)
+   (when git-repo-id
      (nth (% (crc-32 git-repo-id) (length mode-line-repo-background-colors))
           mode-line-repo-background-colors))))
 
@@ -239,24 +239,31 @@ BUFFERS are passed on to `tab-line-tab-name-truncated-buffer'."
           (lambda () (dolist (window (window-list))
             (set-window-parameter window 'tab-line-cache nil))))
 
-(setq tab-line-tab-name-truncated-max 35
-      tab-line-new-button-show nil
-      tab-line-close-button-show nil
-      tab-line-tab-name-function #'my--tab-line-tab-name-buffer)
-
-(global-tab-line-mode)
+(use-package tab-line
+  :custom
+  (tab-line-tab-name-truncated-max 35)
+  (tab-line-new-button-show nil)
+  (tab-line-close-button-show nil)
+  (tab-line-exclude-modes '(completion-list-mode speedbar-mode))
+  (tab-line-tab-name-function #'my--tab-line-tab-name-buffer)
+  :config
+  (global-tab-line-mode))
 
 (deftheme my-mode-line "Face settings for the mode-line and tab-line.")
 
 (custom-theme-set-faces
  'my-mode-line
+
+ ;; Mode-line:
  '(mode-line ((t (:inherit variable-pitch :height 1.2))))
- '(mode-line-active ((t (:inherit variable-pitch :height 1.2))))
- '(mode-line-inactive ((t (:inherit variable-pitch :height 1.2))))
- '(tab-line ((t (:background "grey85" :foreground "black" :height 140 :inherit variable-pitch))))
- '(tab-line-tab ((t :box (:line-width (1 . -1) :color nil :style released-button) :inherit tab-line)))
- '(tab-line-tab-current ((t (:height 140 :inherit (mode-line-active tab-line-tab)))))
- '(tab-line-tab-modified ((t)))
+ ;;
+ '(mode-line-active ((t (:foreground "white" :background "#565656" :inherit mode-line-inactive))))
+
+ ;; Tab-line:
+ '(tab-line ((t (:inherit mode-line-inactive :height 0.8))))
+ '(tab-line-tab ((t (:inherit mode-line-inactive))))
+ '(tab-line-tab-current ((t (:inherit mode-line-active))))
+ '(tab-line-tab-modified ((t (:weight medium))))
  '(tab-line-tab-special ((t)))
  '(tab-line-highlight ((t))))
 

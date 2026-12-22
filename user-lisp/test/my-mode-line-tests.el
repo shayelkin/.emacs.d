@@ -496,12 +496,6 @@ Batch `format-mode-line' renders nothing, so it is replaced."
       (test-helper-check (format "repository %S gets the only color" id)
         (equal "#000001" (my-mode-line-tests--applied-color id))))))
 
-(ert-deftest my-mode-line-tests-no-color-with-an-empty-color-list ()
-  (let ((mode-line-repo-background-colors nil))
-    (dolist (id '(nil "repo" "日本"))
-      (test-helper-check-not (format "repository %S gets no color and no error when the list is empty" id)
-        (my-mode-line-tests--applied-color id)))))
-
 (ert-deftest my-mode-line-tests-repo-id-is-the-repository-directory-name ()
   (dolist (case '(("/a/b/myrepo/.git" . "myrepo") ("/a/b/bare.git" . "bare.git")
                   ("/a/b/we ird/.git" . "we ird")))

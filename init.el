@@ -53,9 +53,7 @@
 
 ;; Declare dash early, as we use it throughout.
 (use-package dash
-  :ensure t
   :hook (emacs-lisp-mode . dash-fontify-mode))
-
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -101,7 +99,8 @@
  vc-handled-backends '(Git)
  read-file-name-completion-ignore-case t
  js-indent-level 2
- frame-title-format '(buffer-file-name (:eval (abbreviate-file-name (buffer-file-name))) "%b"))
+ frame-title-format '(buffer-file-name
+                      (:eval (abbreviate-file-name (buffer-file-name))) "%b"))
 
 (setq-default cursor-type 'hbar
               indent-tabs-mode nil
@@ -169,7 +168,10 @@
   :ensure nil ;; a user-lisp package
   :ensure-system-package (pandoc)
   :after markdown-ts-mode
-  :bind (:map markdown-ts-mode-map ("C-c v" . md-preview)))
+  :bind (:map markdown-ts-mode-map ("C-c v" . md-preview))
+  :custom (md-preview-metadata
+           '(("mainfont" . "sans-serif")
+             ("linestretch" . "1.4"))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
@@ -254,6 +256,9 @@
 
 (use-package xwidget
   :ensure nil ;; built-in
+  :custom
+  (xwidget-webkit-buffer-name-format "*wk: %T*")
+  ;; Some global minor modes don't play nice with xwidget-webkit.
   :hook (xwidget-webkit-mode . (lambda ()
                                  (display-line-numbers-mode -1)
                                  (goto-address-mode -1))))
@@ -506,11 +511,11 @@
 (set-charset-priority 'unicode)
 
 (when (display-multi-font-p)
-  (set-fontset-font t nil (font-spec :family "Noto Sans Symbols") nil :append)
-  (set-fontset-font t nil (font-spec :family "Noto Sans Symbols 2") nil :append))
+  (set-fontset-font t nil (font-spec :family "Noto Sans Symbols" :weight 'light) nil :append)
+  (set-fontset-font t nil (font-spec :family "Noto Sans Symbols 2" :weight 'light) nil :append))
 
 (set-face-attribute 'default nil :family "Comic Code")
-(set-face-attribute 'variable-pitch nil :family "Noto Sans")
+(set-face-attribute 'variable-pitch nil :family "Noto Sans" :weight 'light)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
