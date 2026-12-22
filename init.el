@@ -267,15 +267,14 @@
                                  (display-line-numbers-mode -1)
                                  (goto-address-mode -1))))
 
-(use-package sr-speedbar
-  :ensure (not emacs-version-31.1) ;; avoid `use-package-always-ensure'
-  :if (not emacs-version-31.1)
-  ;; Don't :after speedbar, as then use-package won't bind-key.
-  :custom
-  (sr-speedbar-use-frame-root-window t)
-  (sr-speedbar-right-side nil)
-  :commands sr-speed-bar-toggle
-  :bind ("<f10>" . sr-speedbar-toggle))
+(when (not emacs-version-31.1)
+  (use-package sr-speedbar
+    ;; Don't :after speedbar, as then use-package won't bind-key.
+    :custom
+    (sr-speedbar-use-frame-root-window t)
+    (sr-speedbar-right-side nil)
+    :commands sr-speed-bar-toggle
+    :bind ("<f10>" . sr-speedbar-toggle)))
 
 (use-package speedbar
   :commands speedbar
