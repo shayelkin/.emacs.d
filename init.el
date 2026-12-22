@@ -14,6 +14,10 @@
 (when (version< emacs-version "30.1")
   (error "It is time to upgrade this Emacs installation!"))
 
+(defconst emacs-version-31.1
+  (version<= "31.1" emacs-version)
+  "Non-nil when running on Emacs 31.1 or later.")
+
 ;; Take effect early, before anything that may try to connect to a remote host
 (setq gnutls-verify-error t)
 
@@ -129,7 +133,7 @@
 (unless user-lisp-directory
   (setq user-lisp-directory (expand-file-name "user-lisp" user-emacs-directory)))
 
-(when (version< emacs-version "31.1")
+(unless emacs-version-31.1
   (add-to-list 'load-path user-lisp-directory))
 
 ;; Install packages required by user-lisp packages if not already installed.
@@ -264,8 +268,9 @@
                                  (goto-address-mode -1))))
 
 (use-package sr-speedbar
-  ;; Don't :after speedbar, as then use-package won't bind-key. Instead, :defer
-  ;; the speedbar package below.
+  :ensure (not emacs-version-31.1) ;; avoid `use-package-always-ensure'
+  :if (not emacs-version-31.1)
+  ;; Don't :after speedbar, as then use-package won't bind-key.
   :custom
   (sr-speedbar-use-frame-root-window t)
   (sr-speedbar-right-side nil)
@@ -273,8 +278,14 @@
   :bind ("<f10>" . sr-speedbar-toggle))
 
 (use-package speedbar
-  :defer t   ;; See comment on `sr-speedbar' above.
-  :custom (speedbar-show-unknown-files t))
+  :commands speedbar
+  :custom
+  (speedbar-show-unknown-files t)
+  (speedbar-prefer-window t)
+  :init
+  ;; Use `bind-key' explicitly so we could gate on version.
+  (when emacs-version-31.1
+    (bind-key "<f10>" 'speedbar)))
 
 (use-package face-remap
   :custom (buffer-face-mode-face 'variable-pitch-text)
@@ -524,7 +535,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (use-package xt-mouse
-  :if (version< emacs-version "31") ;; Auto-enabled in Emacs 31
+  :if (not emacs-version-31.1)
   :init (xterm-mouse-mode))
 
 (defun hide-menu-bar-on-text-frames (&optional frame)
