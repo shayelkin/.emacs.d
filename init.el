@@ -267,24 +267,13 @@
                                  (display-line-numbers-mode -1)
                                  (goto-address-mode -1))))
 
-(when (not emacs-version-31.1)
-  (use-package sr-speedbar
-    ;; Don't :after speedbar, as then use-package won't bind-key.
-    :custom
-    (sr-speedbar-use-frame-root-window t)
-    (sr-speedbar-right-side nil)
-    :commands sr-speed-bar-toggle
-    :bind ("<f10>" . sr-speedbar-toggle)))
-
 (use-package speedbar
   :commands speedbar
   :custom
   (speedbar-show-unknown-files t)
   (speedbar-prefer-window t)
-  :init
-  ;; Use `bind-key' explicitly so we could gate on version.
-  (when emacs-version-31.1
-    (bind-key "<f10>" 'speedbar)))
+  :bind
+  ("<f10>" . speedbar))
 
 (use-package face-remap
   :custom (buffer-face-mode-face 'variable-pitch-text)
